@@ -21,7 +21,7 @@ class MemberHeader extends StatelessWidget {
         GestureDetector(
           onTap: MemberShell.openDrawer,
           child: Stack(clipBehavior: Clip.none, children: [
-            MemberAvatar(url: m.photoUrl(), size: 34, name: m.name),
+            MemberAvatar(url: m.photoUrl(), size: 32, name: m.name),
             Positioned(
               right: -3,
               bottom: -3,
@@ -42,7 +42,7 @@ class MemberHeader extends StatelessWidget {
         Expanded(
             child: Text(title,
                 style: const TextStyle(
-                    fontSize: 25, fontWeight: FontWeight.w700, color: Js.ink, letterSpacing: -0.2))),
+                    fontSize: 21.5, fontWeight: FontWeight.w700, color: Js.ink, letterSpacing: -0.2))),
         ...actions,
         IconButton(
           tooltip: 'Notifications',
@@ -54,7 +54,7 @@ class MemberHeader extends StatelessWidget {
             backgroundColor: Js.red,
             textColor: Colors.white,
             offset: const Offset(4, -4),
-            child: const Icon(Icons.notifications_none_outlined, size: 29, color: Js.ink),
+            child: const Icon(Icons.notifications_none_outlined, size: 27, color: Js.ink),
           ),
         ),
       ]),

@@ -116,7 +116,7 @@ class TermsScreen extends StatelessWidget {
                 'Being discriminative or using racial, religious, or offensive language.',
                 'Sharing confidential information such as banking details, passwords, or personal identification numbers.',
                 'Entering into physical relationships prior to marriage or violating applicable laws.',
-                'Staying vigilant against suspicious behavior (multiple numbers, refusal to meet, etc.) and reporting concerns to connectinghearts.helpdesk@gmail.com.',
+                'Staying vigilant against suspicious behavior (multiple numbers, refusal to meet, etc.) and reporting concerns to our support team through Help & Support.',
                 'Regularly logging in, managing interests, and deleting your profile once a match is finalized.',
                 'Using secure devices and networks, and never deploying bots, scripts, or vulnerability scans on the application.',
                 'Making payments only to official Abhyasi Matrimony accounts; staff will never request direct transfers.',

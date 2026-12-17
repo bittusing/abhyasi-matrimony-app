@@ -26,7 +26,23 @@ class WelcomeScreen extends StatelessWidget {
             child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const SizedBox(height: 70),
+                  const SizedBox(height: 56),
+                  Center(
+                    child: Container(
+                      width: 132,
+                      height: 132,
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: const RadialGradient(colors: [Color(0xFFFFF7E0), Color(0xFFF6DCA6)]),
+                        boxShadow: [
+                          BoxShadow(color: Colors.black.withValues(alpha: 0.18), blurRadius: 18, offset: const Offset(0, 6)),
+                        ],
+                      ),
+                      child: Image.asset('assets/images/brand/emblem.png'),
+                    ),
+                  ),
+                  const SizedBox(height: 22),
                   const Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.start,

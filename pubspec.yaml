@@ -57,6 +57,7 @@ flutter:
 
   assets:
     - assets/images/
+    - assets/images/brand/
 
   # Figtree (SIL Open Font License), close to the rounded type of the reference app
   fonts:
@@ -77,7 +78,8 @@ flutter:
 flutter_launcher_icons:
   android: true
   ios: true
-  image_path: "assets/images/app_icon.png"
+  image_path: "assets/images/brand/app_icon.png"
   min_sdk_android: 21
-  adaptive_icon_background: "#FF0066"
-  adaptive_icon_foreground: "assets/images/Gemini_Generated_Image_x4v1ddx4v1ddx4v1.png"
+  remove_alpha_ios: true
+  adaptive_icon_background: "assets/images/brand/app_icon_background.png"
+  adaptive_icon_foreground: "assets/images/brand/app_icon_foreground.png"

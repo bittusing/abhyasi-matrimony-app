@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../member/widgets/js_form.dart';
 import '../../theme/js.dart';
+import '../../services/settings_service.dart';
 
 class PrivacyPolicyScreen extends StatelessWidget {
   const PrivacyPolicyScreen({super.key});
@@ -249,21 +250,20 @@ class PrivacyPolicyScreen extends StatelessWidget {
                   const SizedBox(height: 12),
                   GestureDetector(
                     onTap: () async {
-                      final uri = Uri.parse(
-                          'mailto:connectinghearts.helpdesk@gmail.com');
+                      final uri = SettingsService.settings.value.emailUri;
                       if (await canLaunchUrl(uri)) {
                         await launchUrl(uri);
                       }
                     },
                     child: RichText(
-                      text: const TextSpan(
+                      text: TextSpan(
                         style: _body,
                         children: [
-                          TextSpan(
+                          const TextSpan(
                               text:
                                   'Have questions about security? Reach us at '),
                           TextSpan(
-                            text: 'connectinghearts.helpdesk@gmail.com',
+                            text: SettingsService.settings.value.supportEmail,
                             style: TextStyle(
                               color: Js.red,
                               decoration: TextDecoration.underline,

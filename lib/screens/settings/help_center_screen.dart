@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../theme/js.dart';
+import '../../services/settings_service.dart';
 
 /// Help & Support (reference: big bold title, rows with a title, grey description
 /// and a chevron, "Made with love in India" at the bottom).
@@ -59,9 +60,9 @@ class HelpCenterScreen extends StatelessWidget {
               color: Js.red,
               soft: Js.redSoft,
               title: 'Email',
-              subtitle: 'connectinghearts.helpdesk@gmail.com',
+              subtitle: SettingsService.settings.value.supportEmail,
               onTap: () async {
-                final uri = Uri.parse('mailto:connectinghearts.helpdesk@gmail.com');
+                final uri = SettingsService.settings.value.emailUri;
                 if (await canLaunchUrl(uri)) {
                   await launchUrl(uri);
                 }

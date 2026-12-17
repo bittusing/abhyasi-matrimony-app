@@ -119,12 +119,12 @@ class _MatchesTabState extends State<MatchesTab> {
   }
 
   Widget _searchBar() => Padding(
-        padding: const EdgeInsets.fromLTRB(20, 6, 20, 14),
+        padding: const EdgeInsets.fromLTRB(20, 2, 20, 12),
         child: Container(
-          height: 42,
+          height: 40,
           decoration: BoxDecoration(
             color: Colors.white,
-            borderRadius: BorderRadius.circular(21),
+            borderRadius: BorderRadius.circular(20),
             border: Border.all(color: const Color(0xFFE8E9ED)),
             boxShadow: const [
               BoxShadow(color: Color(0x29000000), blurRadius: 10, offset: Offset(0, 2)),
@@ -133,7 +133,7 @@ class _MatchesTabState extends State<MatchesTab> {
           child: Material(
             color: Colors.transparent,
             child: InkWell(
-              borderRadius: BorderRadius.circular(21),
+              borderRadius: BorderRadius.circular(20),
               onTap: () async {
                 final searched = await context.push<bool>('/settings-partner-preference');
                 if (searched == true) _reload();
@@ -141,13 +141,13 @@ class _MatchesTabState extends State<MatchesTab> {
               child: const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 12),
                 child: Row(children: [
-                  Icon(Icons.search, color: Color(0xFF2B2F38), size: 25),
+                  Icon(Icons.search, color: Color(0xFF2B2F38), size: 23),
                   SizedBox(width: 10),
                   Expanded(
                     child: Text("Tell us what you're looking for",
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 16, color: Color(0xFF2B2F38))),
+                        style: TextStyle(fontSize: 14.5, color: Color(0xFF2B2F38))),
                   ),
                 ]),
               ),
@@ -159,22 +159,22 @@ class _MatchesTabState extends State<MatchesTab> {
   Widget _chip(String label, {bool selected = false, VoidCallback? onTap, IconData? icon}) => Material(
         color: selected ? Js.redSoft : Colors.white,
         shape: StadiumBorder(
-            side: BorderSide(color: selected ? Js.red : const Color(0xFF9EA4AE), width: 1.2)),
+            side: BorderSide(color: selected ? Js.red : const Color(0xFF9EA4AE), width: 1)),
         child: InkWell(
           customBorder: const StadiumBorder(),
           onTap: onTap,
           child: Container(
             height: 32,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 11),
             alignment: Alignment.center,
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               if (icon != null) ...[
-                Icon(icon, size: 19, color: selected ? Js.red : const Color(0xFF2B2F38)),
-                const SizedBox(width: 6),
+                Icon(icon, size: 17, color: selected ? Js.red : const Color(0xFF2B2F38)),
+                const SizedBox(width: 5),
               ],
               Text(label,
                   style: TextStyle(
-                      fontSize: 15.5,
+                      fontSize: 14,
                       color: selected ? Js.red : const Color(0xFF2B2F38),
                       fontWeight: selected ? FontWeight.w600 : FontWeight.w400)),
             ]),

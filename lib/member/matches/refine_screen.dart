@@ -97,10 +97,10 @@ class _RefineScreenState extends State<RefineScreen> {
         leading: IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(context)),
         titleSpacing: 0,
         title: Row(children: [
-          const Text('Refine', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: Js.ink)),
+          const Text('Refine', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: Js.ink)),
           const SizedBox(width: 12),
           if (facets != null)
-            Text('${facets.total} Matches', style: const TextStyle(fontSize: 15, color: Js.muted)),
+            Text('${facets.total} ${facets.total == 1 ? 'Match' : 'Matches'}', style: const TextStyle(fontSize: 14.5, color: Js.muted)),
           if (_counting) ...[
             const SizedBox(width: 10),
             const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)),
@@ -114,8 +114,8 @@ class _RefineScreenState extends State<RefineScreen> {
                   : TextButton(onPressed: _count, child: Text('$_error\nTap to try again', textAlign: TextAlign.center)))
           : Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Container(
-                width: 132,
-                color: const Color(0xFFE9EAEC),
+                width: 134,
+                color: const Color(0xFFEDEEF0),
                 child: ListView(padding: const EdgeInsets.only(bottom: 90), children: [
                   for (final g in facets.groups) _railItem(g),
                 ]),
@@ -126,13 +126,13 @@ class _RefineScreenState extends State<RefineScreen> {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
           child: SizedBox(
-            height: 52,
+            height: 48,
             child: FilledButton(
               onPressed: () => Navigator.pop(context, _clean()),
               style: FilledButton.styleFrom(
                   backgroundColor: Js.red,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6))),
-              child: const Text('APPLY', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, letterSpacing: 0.5)),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4))),
+              child: const Text('APPLY', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, letterSpacing: 0.6)),
             ),
           ),
         ),
@@ -145,19 +145,20 @@ class _RefineScreenState extends State<RefineScreen> {
     return InkWell(
       onTap: () => setState(() => _selected = g.key),
       child: Container(
-        constraints: const BoxConstraints(minHeight: 68),
-        padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+        constraints: const BoxConstraints(minHeight: 62),
+        padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
         decoration: BoxDecoration(
           color: sel ? Colors.white : null,
-          border: const Border(bottom: BorderSide(color: Color(0xFFD9DBDF))),
+          border: const Border(bottom: BorderSide(color: Color(0xFFDCDEE2), width: 0.8)),
         ),
         child: Row(children: [
           Expanded(
             child: Text(g.title,
                 style: TextStyle(
-                    fontSize: 14,
-                    color: Js.ink,
-                    fontWeight: sel ? FontWeight.w700 : FontWeight.w600)),
+                    fontSize: 13.5,
+                    height: 1.25,
+                    color: const Color(0xFF34495E),
+                    fontWeight: sel ? FontWeight.w700 : FontWeight.w500)),
           ),
           if (_isSet(g))
             Container(width: 8, height: 8, decoration: const BoxDecoration(color: Js.red, shape: BoxShape.circle)),
@@ -177,7 +178,7 @@ class _RefineScreenState extends State<RefineScreen> {
               }
             : null,
         child: Text(g.isRange ? 'RESET' : 'CLEAR',
-            style: const TextStyle(color: Js.muted, fontWeight: FontWeight.w600, letterSpacing: 0.5)),
+            style: const TextStyle(fontSize: 14, color: Js.muted, fontWeight: FontWeight.w500, letterSpacing: 0.6)),
       ),
     );
     if (g.isRange) {
@@ -230,7 +231,7 @@ class _RefineScreenState extends State<RefineScreen> {
                   }
                 : null,
             child: const Text('RESET',
-                style: TextStyle(color: Js.muted, fontWeight: FontWeight.w600, letterSpacing: 0.5)),
+                style: TextStyle(fontSize: 14, color: Js.muted, fontWeight: FontWeight.w500, letterSpacing: 0.6)),
           ),
         ),
         for (final f in g.fields) ...[
@@ -277,20 +278,27 @@ class _RefineScreenState extends State<RefineScreen> {
   Widget _optionRow(String label, int? count, bool checked, VoidCallback onTap) => InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 4, 8),
+          padding: const EdgeInsets.fromLTRB(16, 9, 14, 9),
           child: Row(children: [
             Expanded(
               child: Text.rich(TextSpan(children: [
-                TextSpan(text: label, style: const TextStyle(fontSize: 16, color: Js.ink)),
+                TextSpan(text: label, style: const TextStyle(fontSize: 15, color: Color(0xFF3A3F47))),
                 if (count != null)
-                  TextSpan(text: '  $count', style: const TextStyle(fontSize: 15, color: Js.muted)),
+                  TextSpan(text: '  $count', style: const TextStyle(fontSize: 14, color: Color(0xFF8A9099))),
               ])),
             ),
-            Checkbox(
-              value: checked,
-              onChanged: (_) => onTap(),
-              activeColor: Js.red,
-              side: const BorderSide(color: Js.muted, width: 1.4),
+            SizedBox(
+              width: 22,
+              height: 22,
+              child: Checkbox(
+                value: checked,
+                onChanged: (_) => onTap(),
+                activeColor: Js.red,
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                visualDensity: VisualDensity.compact,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(3)),
+                side: const BorderSide(color: Color(0xFF9EA4AE), width: 1.4),
+              ),
             ),
           ]),
         ),
