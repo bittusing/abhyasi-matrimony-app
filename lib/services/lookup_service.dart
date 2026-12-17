@@ -1,10 +1,8 @@
 import 'api_client.dart';
 import '../models/profile_models.dart';
-import 'static_data_service.dart';
 
 class LookupService {
   final ApiClient _apiClient = ApiClient();
-  final StaticDataService _staticDataService = StaticDataService.instance;
 
   // Cache for lookup data
   Map<String, List<LookupOption>>? _lookupCache;
@@ -84,17 +82,6 @@ class LookupService {
       return _statesCache[countryId]!;
     }
 
-    // Try to load from static data first (no API call)
-    await _staticDataService.loadStatesData();
-    if (_staticDataService.isStatesLoaded) {
-      final staticStates = _staticDataService.getStatesByCountry(countryId);
-      if (staticStates.isNotEmpty) {
-        _statesCache[countryId] = staticStates;
-        return staticStates;
-      }
-    }
-
-    // Fallback to API if static data doesn't have this country
     // Match webapp endpoint: GET /lookup/getStateLookup/{countryId}
     // Response structure: [{ country_id: "...", states: [{ label, value }, ...] }]
     try {
@@ -135,17 +122,6 @@ class LookupService {
       return _citiesCache[stateId]!;
     }
 
-    // Try to load from static data first (no API call)
-    await _staticDataService.loadCitiesData();
-    if (_staticDataService.isCitiesLoaded) {
-      final staticCities = _staticDataService.getCitiesByState(stateId);
-      if (staticCities.isNotEmpty) {
-        _citiesCache[stateId] = staticCities;
-        return staticCities;
-      }
-    }
-
-    // Fallback to API if static data doesn't have this state
     // Match webapp endpoint: GET /lookup/getCityLookup/{stateId}
     // Response structure: [{ state_id: "...", cities: [{ label, value, _id }, ...] }]
     try {
@@ -244,27 +220,5 @@ class LookupService {
     } catch (_) {
       return null;
     }
-  }
-
-  /// Get city label from value using static data (fast, no API call)
-  Future<String?> getCityLabelFromValue(String? cityValue) async {
-    if (cityValue == null || cityValue.isEmpty) return null;
-
-    // Load static data if not loaded
-    await _staticDataService.loadCitiesData();
-
-    // Get from static data
-    return _staticDataService.getCityLabel(cityValue);
-  }
-
-  /// Get city value from label using static data (fast, no API call)
-  Future<String?> getCityValueFromLabel(String? cityLabel) async {
-    if (cityLabel == null || cityLabel.isEmpty) return null;
-
-    // Load static data if not loaded
-    await _staticDataService.loadCitiesData();
-
-    // Get from static data
-    return _staticDataService.getCityValue(cityLabel);
   }
 }

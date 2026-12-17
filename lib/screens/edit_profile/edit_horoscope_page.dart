@@ -4,13 +4,9 @@ import 'package:go_router/go_router.dart';
 import '../../services/profile_service.dart';
 import '../../providers/lookup_provider.dart';
 import '../../theme/colors.dart';
-import '../../widgets/common/header_widget.dart';
-import '../../widgets/common/bottom_navigation_widget.dart';
-import '../../widgets/common/sidebar_widget.dart';
-import '../../widgets/common/searchable_dropdown.dart';
 import '../../models/profile_models.dart';
-
-// Import LookupOption explicitly
+import '../../member/widgets/js_form.dart';
+import '../../theme/js.dart';
 
 class EditHoroscopePage extends StatefulWidget {
   const EditHoroscopePage({super.key});
@@ -138,6 +134,38 @@ class _EditHoroscopePageState extends State<EditHoroscopePage> {
     }
   }
 
+  /// Reads "14:05", "2:05 PM" or "2.05 pm" back into a time.
+  TimeOfDay? _parsedTime() {
+    final m = RegExp(r'^\s*(\d{1,2})(?:[:.](\d{1,2}))?\s*([ap]\.?m\.?)?\s*$', caseSensitive: false)
+        .firstMatch(_timeOfBirthController.text);
+    if (m == null) return null;
+    var h = int.parse(m.group(1)!);
+    final min = int.tryParse(m.group(2) ?? '0') ?? 0;
+    final half = (m.group(3) ?? '').toLowerCase().replaceAll('.', '');
+    if (half == 'pm' && h < 12) h += 12;
+    if (half == 'am' && h == 12) h = 0;
+    if (h > 23 || min > 59) return null;
+    return TimeOfDay(hour: h, minute: min);
+  }
+
+  Future<void> _pickTime() async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: _parsedTime() ?? const TimeOfDay(hour: 6, minute: 0),
+      helpText: 'TIME OF BIRTH',
+      builder: (context, child) => Theme(
+        data: Theme.of(context).copyWith(
+          colorScheme: Theme.of(context).colorScheme.copyWith(primary: Js.red),
+        ),
+        child: child!,
+      ),
+    );
+    if (picked == null) return;
+    final h12 = picked.hourOfPeriod == 0 ? 12 : picked.hourOfPeriod;
+    setState(() => _timeOfBirthController.text =
+        '${h12.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')} ${picked.period == DayPeriod.am ? 'AM' : 'PM'}');
+  }
+
   Future<void> _handleSubmit() async {
     if (!_formKey.currentState!.validate()) return;
 
@@ -152,8 +180,9 @@ class _EditHoroscopePageState extends State<EditHoroscopePage> {
       if (_nakshatra != null && _nakshatra!.isNotEmpty) {
         payload['nakshatra'] = _nakshatra;
       }
-      if (_manglik != null && _manglik!.isNotEmpty)
+      if (_manglik != null && _manglik!.isNotEmpty) {
         payload['manglik'] = _manglik;
+      }
       if (_horoscope != null && _horoscope!.isNotEmpty) {
         payload['horoscope'] = _horoscope;
       }
@@ -203,218 +232,111 @@ class _EditHoroscopePageState extends State<EditHoroscopePage> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final lookupProvider = Provider.of<LookupProvider>(context);
 
-    if (_isLoading) {
-      return Scaffold(
-        appBar: const HeaderWidget(),
-        bottomNavigationBar: const BottomNavigationWidget(),
-        body: const Center(child: CircularProgressIndicator()),
-      );
-    }
-
-    if (_error != null || _profileData == null) {
-      return Scaffold(
-        appBar: const HeaderWidget(),
-        bottomNavigationBar: const BottomNavigationWidget(),
-        body: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(_error ?? 'Failed to load profile',
-                  style: const TextStyle(color: AppColors.error)),
-              const SizedBox(height: 16),
-              ElevatedButton(
-                onPressed: _loadData,
-                child: const Text('Retry'),
-              ),
-            ],
+    if (!_isLoading && (_error != null || _profileData == null)) {
+      return JsEditFrame(
+        title: 'Horoscope',
+        children: [
+          const SizedBox(height: 80),
+          Text(_error ?? 'Failed to load profile',
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: AppColors.error)),
+          const SizedBox(height: 16),
+          Center(
+            child: TextButton(
+              onPressed: _loadData,
+              child: const Text('Retry', style: TextStyle(color: Js.red)),
+            ),
           ),
-        ),
+        ],
       );
     }
 
-    return Scaffold(
-      appBar: const HeaderWidget(),
-      drawer: const SidebarWidget(),
-      bottomNavigationBar: const BottomNavigationWidget(),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Header
-                Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: theme.cardColor,
-                    borderRadius: BorderRadius.circular(24),
-                    border:
-                        Border.all(color: theme.dividerColor.withOpacity(0.5)),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Edit Profile',
-                        style: theme.textTheme.headlineSmall?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Update your horoscope information',
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: theme.textTheme.bodySmall?.color,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 24),
-                // Form
-                Container(
-                  padding: const EdgeInsets.all(24),
-                  decoration: BoxDecoration(
-                    color: theme.cardColor,
-                    borderRadius: BorderRadius.circular(24),
-                    border:
-                        Border.all(color: theme.dividerColor.withOpacity(0.5)),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      SearchableDropdown(
-                        label: 'Rashi',
-                        value: _rashi,
-                        options: lookupProvider.horoscopes,
-                        hint: 'Select Rashi',
-                        onChanged: (value) => setState(() => _rashi = value),
-                      ),
-                      const SizedBox(height: 16),
-                      SearchableDropdown(
-                        label: 'Nakshatra',
-                        value: _nakshatra,
-                        options: (lookupProvider.lookupData['nakshatra']
-                                    as List<dynamic>?)
-                                ?.cast<LookupOption>() ??
-                            <LookupOption>[],
-                        hint: 'Select Nakshatra',
-                        onChanged: (value) =>
-                            setState(() => _nakshatra = value),
-                      ),
-                      const SizedBox(height: 16),
-                      SearchableDropdown(
-                        label: 'Country Of Birth',
-                        value: _countryOfBirth,
-                        options: lookupProvider.countries,
-                        hint: 'Select Country Of Birth',
-                        onChanged: _handleCountryChange,
-                      ),
-                      const SizedBox(height: 16),
-                      SearchableDropdown(
-                        label: 'State Of Birth',
-                        value: _stateOfBirth,
-                        options: _stateOptions,
-                        hint: 'Select State Of Birth',
-                        enabled: _countryOfBirth != null &&
-                            _countryOfBirth!.isNotEmpty,
-                        onChanged: _handleStateChange,
-                      ),
-                      const SizedBox(height: 16),
-                      SearchableDropdown(
-                        label: 'City Of Birth',
-                        value: _cityOfBirth,
-                        options: _cityOptions,
-                        hint: 'Select City Of Birth',
-                        enabled:
-                            _stateOfBirth != null && _stateOfBirth!.isNotEmpty,
-                        onChanged: (value) =>
-                            setState(() => _cityOfBirth = value),
-                      ),
-                      const SizedBox(height: 16),
-                      TextField(
-                        controller: _timeOfBirthController,
-                        decoration: InputDecoration(
-                          labelText: 'Time Of Birth',
-                          hintText: 'Enter Time Of Birth (e.g., 05-07-1995)',
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      SearchableDropdown(
-                        label: 'Horoscope',
-                        value: _horoscope,
-                        options: lookupProvider.horoscopes,
-                        hint: 'Select Horoscope',
-                        onChanged: (value) =>
-                            setState(() => _horoscope = value),
-                      ),
-                      const SizedBox(height: 16),
-                      SearchableDropdown(
-                        label: 'Manglik',
-                        value: _manglik,
-                        options: lookupProvider.manglik,
-                        hint: 'Select Manglik',
-                        onChanged: (value) => setState(() => _manglik = value),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 24),
-                // Submit Button
-                Container(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(999),
-                    gradient: const LinearGradient(
-                      colors: AppColors.gradientColors,
-                    ),
-                  ),
-                  child: ElevatedButton(
-                    onPressed: _isSubmitting ? null : _handleSubmit,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.transparent,
-                      shadowColor: Colors.transparent,
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                    ),
-                    child: _isSubmitting
-                        ? const SizedBox(
-                            height: 20,
-                            width: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              valueColor:
-                                  AlwaysStoppedAnimation<Color>(Colors.white),
-                            ),
-                          )
-                        : const Text(
-                            'Update',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                  ),
-                ),
-              ],
+    return JsEditFrame(
+      title: 'Horoscope',
+      formKey: _formKey,
+      loading: _isLoading,
+      saving: _isSubmitting,
+      onSave: _handleSubmit,
+      children: [
+        JsSelect(
+          label: 'Rashi',
+          value: _rashi,
+          options: lookupProvider.horoscopes,
+          hint: 'Select Rashi',
+          onChanged: (value) => setState(() => _rashi = value),
+        ),
+        jsFieldGap,
+        JsSelect(
+          label: 'Nakshatra',
+          value: _nakshatra,
+          options: (lookupProvider.lookupData['nakshatra'] as List<dynamic>?)
+                  ?.cast<LookupOption>() ??
+              <LookupOption>[],
+          hint: 'Select Nakshatra',
+          onChanged: (value) => setState(() => _nakshatra = value),
+        ),
+        jsFieldGap,
+        JsSelect(
+          label: 'Country Of Birth',
+          value: _countryOfBirth,
+          options: lookupProvider.countries,
+          hint: 'Select Country Of Birth',
+          onChanged: _handleCountryChange,
+        ),
+        jsFieldGap,
+        JsSelect(
+          label: 'State Of Birth',
+          value: _stateOfBirth,
+          options: _stateOptions,
+          hint: 'Select State Of Birth',
+          enabled: _countryOfBirth != null && _countryOfBirth!.isNotEmpty,
+          onChanged: _handleStateChange,
+        ),
+        jsFieldGap,
+        JsSelect(
+          label: 'City Of Birth',
+          value: _cityOfBirth,
+          options: _cityOptions,
+          hint: 'Select City Of Birth',
+          enabled: _stateOfBirth != null && _stateOfBirth!.isNotEmpty,
+          onChanged: (value) => setState(() => _cityOfBirth = value),
+        ),
+        jsFieldGap,
+        GestureDetector(
+          onTap: _pickTime,
+          child: AbsorbPointer(
+            child: JsTextField(
+              controller: _timeOfBirthController,
+              label: 'Time Of Birth',
+              hint: 'Select Time Of Birth',
+              capitalization: TextCapitalization.none,
             ),
           ),
         ),
-      ),
+        const Padding(
+          padding: EdgeInsets.only(top: 6),
+          child: Text('Exact time of birth gives an accurate kundli and Kundli Milan.',
+              style: TextStyle(fontSize: 12.5, color: Js.muted)),
+        ),
+        jsFieldGap,
+        JsSelect(
+          label: 'Horoscope',
+          value: _horoscope,
+          options: lookupProvider.horoscopes,
+          hint: 'Select Horoscope',
+          onChanged: (value) => setState(() => _horoscope = value),
+        ),
+        jsFieldGap,
+        JsSelect(
+          label: 'Manglik',
+          value: _manglik,
+          options: lookupProvider.manglik,
+          hint: 'Select Manglik',
+          onChanged: (value) => setState(() => _manglik = value),
+        ),
+      ],
     );
   }
 }
-
-
-
-

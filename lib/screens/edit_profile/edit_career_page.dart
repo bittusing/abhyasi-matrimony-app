@@ -4,10 +4,8 @@ import 'package:go_router/go_router.dart';
 import '../../services/profile_service.dart';
 import '../../providers/lookup_provider.dart';
 import '../../theme/colors.dart';
-import '../../widgets/common/header_widget.dart';
-import '../../widgets/common/bottom_navigation_widget.dart';
-import '../../widgets/common/sidebar_widget.dart';
-import '../../widgets/common/searchable_dropdown.dart';
+import '../../theme/js.dart';
+import '../../member/widgets/js_form.dart';
 import '../../models/profile_models.dart';
 
 class EditCareerPage extends StatefulWidget {
@@ -139,7 +137,6 @@ class _EditCareerPageState extends State<EditCareerPage> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final lookupProvider = Provider.of<LookupProvider>(context);
 
     final interestedInSettlingAbroadOptions = <LookupOption>[
@@ -147,226 +144,74 @@ class _EditCareerPageState extends State<EditCareerPage> {
       LookupOption(label: 'No', value: 'N'),
     ];
 
-    if (_isLoading) {
-      return Scaffold(
-        appBar: const HeaderWidget(),
-        bottomNavigationBar: const BottomNavigationWidget(),
-        body: const Center(child: CircularProgressIndicator()),
-      );
-    }
-
-    if (_error != null || _profileData == null) {
-      return Scaffold(
-        appBar: const HeaderWidget(),
-        bottomNavigationBar: const BottomNavigationWidget(),
-        body: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(_error ?? 'Failed to load profile',
-                  style: const TextStyle(color: AppColors.error)),
-              const SizedBox(height: 16),
-              ElevatedButton(
-                onPressed: _loadData,
-                child: const Text('Retry'),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    final characterCount = _aboutMyCareerController.text.length;
-    final maxCharacters = 125;
-    final isOverLimit = characterCount > maxCharacters;
-
-    return Scaffold(
-      appBar: const HeaderWidget(),
-      drawer: const SidebarWidget(),
-      bottomNavigationBar: const BottomNavigationWidget(),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Header
-                Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: theme.cardColor,
-                    borderRadius: BorderRadius.circular(24),
-                    border:
-                        Border.all(color: theme.dividerColor.withOpacity(0.5)),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Edit Profile',
-                        style: theme.textTheme.headlineSmall?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Update your career information',
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: theme.textTheme.bodySmall?.color,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 24),
-                // Form
-                Container(
-                  padding: const EdgeInsets.all(24),
-                  decoration: BoxDecoration(
-                    color: theme.cardColor,
-                    borderRadius: BorderRadius.circular(24),
-                    border:
-                        Border.all(color: theme.dividerColor.withOpacity(0.5)),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      // About My Career
-                      Text(
-                        'About My Career',
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      TextField(
-                        controller: _aboutMyCareerController,
-                        maxLines: 6,
-                        maxLength: maxCharacters,
-                        decoration: InputDecoration(
-                          hintText: 'Tell us about your career...',
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: BorderSide(
-                              color:
-                                  isOverLimit ? Colors.red : theme.dividerColor,
-                            ),
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: BorderSide(
-                              color:
-                                  isOverLimit ? Colors.red : theme.dividerColor,
-                            ),
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: BorderSide(
-                              color:
-                                  isOverLimit ? Colors.red : AppColors.primary,
-                              width: 2,
-                            ),
-                          ),
-                          counterText: '$characterCount / $maxCharacters',
-                          counterStyle: TextStyle(
-                            color: isOverLimit
-                                ? Colors.red
-                                : theme.textTheme.bodySmall?.color,
-                          ),
-                        ),
-                        onChanged: (_) => setState(() {}),
-                      ),
-                      const SizedBox(height: 24),
-                      SearchableDropdown(
-                        label: 'Employed In',
-                        value: _employedIn,
-                        options: lookupProvider.employedInOptions,
-                        hint: 'Select Employed In',
-                        onChanged: (value) =>
-                            setState(() => _employedIn = value),
-                      ),
-                      const SizedBox(height: 16),
-                      SearchableDropdown(
-                        label: 'Occupation',
-                        value: _occupation,
-                        options: lookupProvider.occupations,
-                        hint: 'Select Occupation',
-                        onChanged: (value) =>
-                            setState(() => _occupation = value),
-                      ),
-                      const SizedBox(height: 16),
-                      TextField(
-                        controller: _organisationNameController,
-                        decoration: InputDecoration(
-                          labelText: 'Organisation',
-                          hintText: 'Enter organisation name',
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      SearchableDropdown(
-                        label: 'Interested In Settling Abroad',
-                        value: _interestedInSettlingAbroad,
-                        options: interestedInSettlingAbroadOptions,
-                        hint: 'Select Interested In Settling Abroad',
-                        onChanged: (value) =>
-                            setState(() => _interestedInSettlingAbroad = value),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 24),
-                // Submit Button
-                Container(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(999),
-                    gradient: const LinearGradient(
-                      colors: AppColors.gradientColors,
-                    ),
-                  ),
-                  child: ElevatedButton(
-                    onPressed: _isSubmitting ? null : _handleSubmit,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.transparent,
-                      shadowColor: Colors.transparent,
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                    ),
-                    child: _isSubmitting
-                        ? const SizedBox(
-                            height: 20,
-                            width: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              valueColor:
-                                  AlwaysStoppedAnimation<Color>(Colors.white),
-                            ),
-                          )
-                        : const Text(
-                            'Update',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                  ),
-                ),
-              ],
+    if (!_isLoading && (_error != null || _profileData == null)) {
+      return JsEditFrame(
+        title: 'Career',
+        children: [
+          const SizedBox(height: 80),
+          Text(_error ?? 'Failed to load profile',
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: AppColors.error)),
+          const SizedBox(height: 16),
+          Center(
+            child: TextButton(
+              onPressed: _loadData,
+              child: const Text('Retry', style: TextStyle(color: Js.red)),
             ),
           ),
+        ],
+      );
+    }
+
+    const maxCharacters = 125;
+
+    return JsEditFrame(
+      title: 'Career',
+      formKey: _formKey,
+      loading: _isLoading,
+      saving: _isSubmitting,
+      onSave: _handleSubmit,
+      children: [
+        JsTextField(
+          controller: _aboutMyCareerController,
+          label: 'About My Career',
+          hint: 'Tell us about your career...',
+          maxLines: 6,
+          maxLength: maxCharacters,
+          onChanged: (_) => setState(() {}),
         ),
-      ),
+        jsFieldGap,
+        JsSelect(
+          label: 'Employed In',
+          value: _employedIn,
+          options: lookupProvider.employedInOptions,
+          hint: 'Select Employed In',
+          onChanged: (value) => setState(() => _employedIn = value),
+        ),
+        jsFieldGap,
+        JsSelect(
+          label: 'Occupation',
+          value: _occupation,
+          options: lookupProvider.occupations,
+          hint: 'Select Occupation',
+          onChanged: (value) => setState(() => _occupation = value),
+        ),
+        jsFieldGap,
+        JsTextField(
+          controller: _organisationNameController,
+          label: 'Organisation',
+          hint: 'Enter organisation name',
+          capitalization: TextCapitalization.words,
+        ),
+        jsFieldGap,
+        JsRadioRow(
+          label: 'Interested In Settling Abroad',
+          value: _interestedInSettlingAbroad,
+          options: interestedInSettlingAbroadOptions,
+          onChanged: (value) =>
+              setState(() => _interestedInSettlingAbroad = value),
+        ),
+      ],
     );
   }
 }
-
-
-
-

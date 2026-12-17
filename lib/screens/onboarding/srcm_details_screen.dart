@@ -6,6 +6,8 @@ import '../../services/auth_service.dart';
 import '../../services/profile_service.dart';
 import '../../services/api_client.dart';
 import '../../theme/colors.dart';
+import '../../theme/js.dart';
+import 'onboarding_ui.dart';
 
 class SRCMDetailsScreen extends StatefulWidget {
   const SRCMDetailsScreen({super.key});
@@ -338,686 +340,314 @@ class _SRCMDetailsScreenState extends State<SRCMDetailsScreen> {
     setState(() => _confirmDialogOpen = true);
   }
 
-  Widget _buildLabel(String text, {bool isRequired = false}) {
-    return Text.rich(
-      TextSpan(
-        text: text,
-        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              fontWeight: FontWeight.w500,
-            ),
-        children: isRequired
-            ? [
-                const TextSpan(
-                  text: ' *',
-                  style: TextStyle(color: AppColors.primary),
-                ),
-              ]
-            : null,
-      ),
-    );
+  void _openUploadModal() {
+    setState(() {
+      _uploadModalOpen = true;
+      _selectedFile = null;
+      _uploadError = null;
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Scaffold(
-      body: SafeArea(
-        child: _isLoading
-            ? const Center(child: CircularProgressIndicator())
-            : Stack(
-                children: [
-                  SingleChildScrollView(
-                    padding: const EdgeInsets.all(16),
-                    child: Form(
-                      key: _formKey,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          // Progress indicator
-                          Container(
-                            height: 2,
-                            decoration: BoxDecoration(
-                              color: theme.dividerColor.withOpacity(0.3),
-                              borderRadius: BorderRadius.circular(1),
-                            ),
-                            child: FractionallySizedBox(
-                              widthFactor: 4 / 7,
-                              alignment: Alignment.centerLeft,
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  gradient: const LinearGradient(
-                                    colors: AppColors.gradientColors,
-                                  ),
-                                  borderRadius: BorderRadius.circular(1),
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-                          // Step indicator
-                          Text(
-                            'STEP 4 OF 7',
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              letterSpacing: 2,
-                              color: AppColors.primary,
-                            ),
-                            textAlign: TextAlign.center,
-                          ),
-                          const SizedBox(height: 8),
-                          // Title
-                          Text(
-                            'Fill in your SRCM / Heartfulness details',
-                            style: theme.textTheme.headlineSmall?.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
-                            textAlign: TextAlign.center,
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            'Provide additional information about your SRCM journey.',
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color:
-                                  theme.colorScheme.onSurface.withOpacity(0.7),
-                            ),
-                            textAlign: TextAlign.center,
-                          ),
-                          const SizedBox(height: 32),
-                          // SRCM ID Proof Upload Section
-                          Container(
-                            padding: const EdgeInsets.all(20),
-                            decoration: BoxDecoration(
-                              color: theme.cardColor.withOpacity(0.5),
-                              borderRadius: BorderRadius.circular(24),
-                              border: Border.all(
-                                color: theme.dividerColor,
-                                style: BorderStyle.solid,
-                                width: 2,
-                              ),
-                            ),
-                            child: Column(
-                              children: [
-                                _buildLabel('SRCM ID Proof', isRequired: true),
-                                const SizedBox(height: 16),
-                                GestureDetector(
-                                  onTap: () {
-                                    setState(() {
-                                      _uploadModalOpen = true;
-                                      _selectedFile = null;
-                                      _uploadError = null;
-                                    });
-                                  },
-                                  child: Container(
-                                    height: 160,
-                                    decoration: BoxDecoration(
-                                      color: theme.cardColor,
-                                      borderRadius: BorderRadius.circular(16),
-                                      border: Border.all(
-                                        color: theme.dividerColor,
-                                      ),
-                                    ),
-                                    child: _uploadedImageUrl != null
-                                        ? Stack(
-                                            children: [
-                                              ClipRRect(
-                                                borderRadius:
-                                                    BorderRadius.circular(14),
-                                                child: Image.file(
-                                                  File(_uploadedImageUrl!),
-                                                  width: double.infinity,
-                                                  height: double.infinity,
-                                                  fit: BoxFit.cover,
-                                                ),
-                                              ),
-                                              Positioned(
-                                                top: 8,
-                                                right: 8,
-                                                child: Container(
-                                                  padding:
-                                                      const EdgeInsets.all(4),
-                                                  decoration: BoxDecoration(
-                                                    color: Colors.black54,
-                                                    borderRadius:
-                                                        BorderRadius.circular(
-                                                            8),
-                                                  ),
-                                                  child: const Icon(
-                                                    Icons.edit,
-                                                    color: Colors.white,
-                                                    size: 16,
-                                                  ),
-                                                ),
-                                              ),
-                                            ],
-                                          )
-                                        : Column(
-                                            mainAxisAlignment:
-                                                MainAxisAlignment.center,
-                                            children: [
-                                              Icon(
-                                                Icons.add,
-                                                size: 48,
-                                                color: AppColors.primary,
-                                              ),
-                                              const SizedBox(height: 8),
-                                              Text(
-                                                'Upload',
-                                                style: theme
-                                                    .textTheme.bodyMedium
-                                                    ?.copyWith(
-                                                  color: theme.textTheme
-                                                      .bodySmall?.color,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                  ),
-                                ),
-                                if (_uploadedImageUrl != null) ...[
-                                  const SizedBox(height: 8),
-                                  TextButton(
-                                    onPressed: () {
-                                      setState(() {
-                                        _uploadModalOpen = true;
-                                        _selectedFile = null;
-                                        _uploadError = null;
-                                      });
-                                    },
-                                    child: Text(
-                                      'Change image',
-                                      style:
-                                          TextStyle(color: AppColors.primary),
-                                    ),
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: 24),
-                          // SRCM ID Number
-                          _buildLabel('SRCM / Heartfulness ID Number',
-                              isRequired: true),
-                          const SizedBox(height: 8),
-                          TextFormField(
-                            controller: _srcmIdController,
-                            decoration: InputDecoration(
-                              hintText:
-                                  'Enter your SRCM or Heartfulness ID number',
-                              filled: true,
-                              fillColor: theme.cardColor,
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12),
-                                borderSide:
-                                    BorderSide(color: theme.dividerColor),
-                              ),
-                              enabledBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12),
-                                borderSide:
-                                    BorderSide(color: theme.dividerColor),
-                              ),
-                              focusedBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12),
-                                borderSide: BorderSide(
-                                    color: AppColors.primary, width: 2),
-                              ),
-                            ),
-                            validator: (value) {
-                              if (value == null || value.trim().isEmpty) {
-                                return 'Please enter SRCM ID number';
-                              }
-                              return null;
-                            },
-                          ),
-                          const SizedBox(height: 16),
-                          // Satsang center
-                          _buildLabel('Satsang center name / city',
-                              isRequired: true),
-                          const SizedBox(height: 8),
-                          TextFormField(
-                            controller: _satsangCenterController,
-                            decoration: InputDecoration(
-                              hintText: 'Enter Satsang center name or city',
-                              filled: true,
-                              fillColor: theme.cardColor,
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12),
-                                borderSide:
-                                    BorderSide(color: theme.dividerColor),
-                              ),
-                              enabledBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12),
-                                borderSide:
-                                    BorderSide(color: theme.dividerColor),
-                              ),
-                              focusedBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12),
-                                borderSide: BorderSide(
-                                    color: AppColors.primary, width: 2),
-                              ),
-                            ),
-                            validator: (value) {
-                              if (value == null || value.trim().isEmpty) {
-                                return 'Please enter Satsang center name';
-                              }
-                              return null;
-                            },
-                          ),
-                          const SizedBox(height: 16),
-                          // Preceptor's Name
-                          _buildLabel('Preceptor\'s Name (frequently visited)',
-                              isRequired: true),
-                          const SizedBox(height: 8),
-                          TextFormField(
-                            controller: _preceptorNameController,
-                            decoration: InputDecoration(
-                              hintText: 'Enter preceptor\'s name',
-                              filled: true,
-                              fillColor: theme.cardColor,
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12),
-                                borderSide:
-                                    BorderSide(color: theme.dividerColor),
-                              ),
-                              enabledBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12),
-                                borderSide:
-                                    BorderSide(color: theme.dividerColor),
-                              ),
-                              focusedBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12),
-                                borderSide: BorderSide(
-                                    color: AppColors.primary, width: 2),
-                              ),
-                            ),
-                            validator: (value) {
-                              if (value == null || value.trim().isEmpty) {
-                                return 'Please enter preceptor\'s name';
-                              }
-                              return null;
-                            },
-                          ),
-                          const SizedBox(height: 16),
-                          // Preceptor's Mobile Number
-                          _buildLabel('Preceptor\'s Mobile Number',
-                              isRequired: true),
-                          const SizedBox(height: 8),
-                          TextFormField(
-                            controller: _preceptorMobileController,
-                            keyboardType: TextInputType.phone,
-                            decoration: InputDecoration(
-                              hintText: 'Enter preceptor\'s mobile number',
-                              filled: true,
-                              fillColor: theme.cardColor,
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12),
-                                borderSide:
-                                    BorderSide(color: theme.dividerColor),
-                              ),
-                              enabledBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12),
-                                borderSide:
-                                    BorderSide(color: theme.dividerColor),
-                              ),
-                              focusedBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12),
-                                borderSide: BorderSide(
-                                    color: AppColors.primary, width: 2),
-                              ),
-                            ),
-                            validator: (value) {
-                              if (value == null || value.trim().isEmpty) {
-                                return 'Please enter preceptor\'s mobile number';
-                              }
-                              return null;
-                            },
-                          ),
-                          const SizedBox(height: 16),
-                          // Preceptor's Email
-                          _buildLabel('Preceptor\'s Email'),
-                          const SizedBox(height: 8),
-                          TextFormField(
-                            controller: _preceptorEmailController,
-                            keyboardType: TextInputType.emailAddress,
-                            decoration: InputDecoration(
-                              hintText: 'Enter preceptor\'s email',
-                              filled: true,
-                              fillColor: theme.cardColor,
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12),
-                                borderSide:
-                                    BorderSide(color: theme.dividerColor),
-                              ),
-                              enabledBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12),
-                                borderSide:
-                                    BorderSide(color: theme.dividerColor),
-                              ),
-                              focusedBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12),
-                                borderSide: BorderSide(
-                                    color: AppColors.primary, width: 2),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 32),
-                          // Back and Next buttons
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              TextButton(
-                                onPressed: () {
-                                  context.go('/social-details');
-                                },
-                                child: const Text('← Back'),
-                              ),
-                              Container(
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(999),
-                                  gradient: const LinearGradient(
-                                    colors: AppColors.gradientColors,
-                                  ),
-                                ),
-                                child: ElevatedButton(
-                                  onPressed:
-                                      _isSubmitting ? null : _handleFormSubmit,
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: Colors.transparent,
-                                    shadowColor: Colors.transparent,
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 32,
-                                      vertical: 12,
-                                    ),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(999),
-                                    ),
-                                  ),
-                                  child: _isSubmitting
-                                      ? const SizedBox(
-                                          height: 20,
-                                          width: 20,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 2,
-                                            valueColor:
-                                                AlwaysStoppedAnimation<Color>(
-                                                    Colors.white),
-                                          ),
-                                        )
-                                      : const Text(
-                                          'Next',
-                                          style: TextStyle(
-                                            color: Colors.white,
-                                            fontSize: 16,
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                        ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
+    return Stack(
+      children: [
+        OnboardingFrame(
+          step: 4,
+          formKey: _formKey,
+          loading: _isLoading,
+          title: 'Fill in your SRCM / Heartfulness details',
+          subtitle: 'Provide additional information about your SRCM journey.',
+          onBack: () => context.go('/social-details'),
+          busy: _isSubmitting,
+          onNext: _handleFormSubmit,
+          children: [
+            OSection(title: 'ID proof', children: [
+              const OLabel('SRCM ID Proof', required: true),
+              GestureDetector(
+                onTap: _openUploadModal,
+                child: Container(
+                  height: 160,
+                  decoration: BoxDecoration(
+                    color: Js.greyBg,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: const Color(0xFFD7DBE2), width: 1.2),
                   ),
-                  // Upload Modal
-                  if (_uploadModalOpen)
-                    Container(
-                      color: Colors.black54,
-                      child: Center(
-                        child: Container(
-                          margin: const EdgeInsets.all(16),
-                          padding: const EdgeInsets.all(24),
-                          decoration: BoxDecoration(
-                            color: theme.cardColor,
-                            borderRadius: BorderRadius.circular(24),
-                          ),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                'Image Upload',
-                                style: theme.textTheme.titleLarge?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              const SizedBox(height: 16),
-                              // Preview area
-                              Container(
-                                height: 160,
+                  child: _uploadedImageUrl != null
+                      ? Stack(
+                          children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(13),
+                              child: Image.file(
+                                File(_uploadedImageUrl!),
                                 width: double.infinity,
+                                height: double.infinity,
+                                fit: BoxFit.cover,
+                              ),
+                            ),
+                            Positioned(
+                              top: 8,
+                              right: 8,
+                              child: Container(
+                                padding: const EdgeInsets.all(4),
                                 decoration: BoxDecoration(
-                                  color: theme.cardColor.withOpacity(0.5),
-                                  borderRadius: BorderRadius.circular(16),
-                                  border: Border.all(
-                                    color: theme.dividerColor,
-                                    style: BorderStyle.solid,
-                                  ),
+                                  color: Colors.black54,
+                                  borderRadius: BorderRadius.circular(8),
                                 ),
-                                child: _selectedFile != null
-                                    ? ClipRRect(
-                                        borderRadius: BorderRadius.circular(14),
-                                        child: Image.file(
-                                          _selectedFile!,
-                                          fit: BoxFit.cover,
-                                        ),
-                                      )
-                                    : const SizedBox(),
+                                child: const Icon(Icons.edit, color: Colors.white, size: 16),
                               ),
-                              const SizedBox(height: 16),
-                              // Image source selection buttons
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: ElevatedButton.icon(
-                                      onPressed: () => _pickImage(
-                                          source: ImageSource.gallery),
-                                      icon: const Icon(Icons.photo_library),
-                                      label: const Text('Gallery'),
-                                      style: ElevatedButton.styleFrom(
-                                        backgroundColor: theme.cardColor,
-                                        foregroundColor: AppColors.primary,
-                                        side: BorderSide(
-                                            color: AppColors.primary, width: 2),
-                                        padding: const EdgeInsets.symmetric(
-                                            vertical: 12),
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: ElevatedButton.icon(
-                                      onPressed: () => _pickImage(
-                                          source: ImageSource.camera),
-                                      icon: const Icon(Icons.camera_alt),
-                                      label: const Text('Camera'),
-                                      style: ElevatedButton.styleFrom(
-                                        backgroundColor: theme.cardColor,
-                                        foregroundColor: AppColors.primary,
-                                        side: BorderSide(
-                                            color: AppColors.primary, width: 2),
-                                        padding: const EdgeInsets.symmetric(
-                                            vertical: 12),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              if (_selectedFile != null) ...[
-                                const SizedBox(height: 8),
-                                Text(
-                                  _selectedFile!.path.split('/').last,
-                                  style: theme.textTheme.bodySmall,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ],
-                              const SizedBox(height: 16),
-                              // Upload button
-                              Container(
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(999),
-                                  gradient: const LinearGradient(
-                                    colors: AppColors.gradientColors,
-                                  ),
-                                ),
-                                child: ElevatedButton(
-                                  onPressed:
-                                      _isUploadingImage || _selectedFile == null
-                                          ? null
-                                          : _uploadImage,
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: Colors.transparent,
-                                    shadowColor: Colors.transparent,
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 32,
-                                      vertical: 12,
-                                    ),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(999),
-                                    ),
-                                  ),
-                                  child: _isUploadingImage
-                                      ? const SizedBox(
-                                          height: 20,
-                                          width: 20,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 2,
-                                            valueColor:
-                                                AlwaysStoppedAnimation<Color>(
-                                                    Colors.white),
-                                          ),
-                                        )
-                                      : const Text(
-                                          'Upload Image',
-                                          style: TextStyle(
-                                            color: Colors.white,
-                                            fontSize: 16,
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                        ),
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              // Cancel button
-                              TextButton(
-                                onPressed: () {
-                                  setState(() {
-                                    _uploadModalOpen = false;
-                                    _selectedFile = null;
-                                    _uploadError = null;
-                                  });
-                                },
-                                child: const Text('Cancel'),
-                              ),
-                              if (_uploadError != null) ...[
-                                const SizedBox(height: 8),
-                                Text(
-                                  _uploadError!,
-                                  style: TextStyle(
-                                    color: AppColors.error,
-                                    fontSize: 12,
-                                  ),
-                                  textAlign: TextAlign.center,
-                                ),
-                              ],
-                            ],
-                          ),
+                            ),
+                          ],
+                        )
+                      : const Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.add_a_photo_outlined, size: 40, color: Js.red),
+                            SizedBox(height: 8),
+                            Text('Upload', style: TextStyle(fontSize: 15, color: Js.muted)),
+                          ],
                         ),
-                      ),
-                    ),
-                  // Confirmation Dialog
-                  if (_confirmDialogOpen)
-                    Container(
-                      color: Colors.black54,
-                      child: Center(
-                        child: Container(
-                          margin: const EdgeInsets.all(16),
-                          padding: const EdgeInsets.all(24),
-                          decoration: BoxDecoration(
-                            color: theme.cardColor,
-                            borderRadius: BorderRadius.circular(24),
-                          ),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                'Confirmation',
-                                style: theme.textTheme.titleLarge?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              const SizedBox(height: 16),
-                              Text(
-                                'Data submitted cannot be changed. Please ensure the information is correct before proceeding.',
-                                style: theme.textTheme.bodyMedium,
-                                textAlign: TextAlign.center,
-                              ),
-                              const SizedBox(height: 24),
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: OutlinedButton(
-                                      onPressed: () {
-                                        setState(
-                                            () => _confirmDialogOpen = false);
-                                      },
-                                      style: OutlinedButton.styleFrom(
-                                        padding: const EdgeInsets.symmetric(
-                                            vertical: 12),
-                                        side: BorderSide(
-                                            color: theme.dividerColor),
-                                      ),
-                                      child: const Text('Back to edit'),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Container(
-                                      decoration: BoxDecoration(
-                                        borderRadius:
-                                            BorderRadius.circular(999),
-                                        gradient: const LinearGradient(
-                                          colors: AppColors.gradientColors,
-                                        ),
-                                      ),
-                                      child: ElevatedButton(
-                                        onPressed: () {
-                                          setState(
-                                              () => _confirmDialogOpen = false);
-                                          _submitDetails();
-                                        },
-                                        style: ElevatedButton.styleFrom(
-                                          backgroundColor: Colors.transparent,
-                                          shadowColor: Colors.transparent,
-                                          padding: const EdgeInsets.symmetric(
-                                              vertical: 12),
-                                          shape: RoundedRectangleBorder(
-                                            borderRadius:
-                                                BorderRadius.circular(999),
-                                          ),
-                                        ),
-                                        child: const Text(
-                                          'Confirm',
-                                          style: TextStyle(
-                                            color: Colors.white,
-                                            fontSize: 16,
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
+                ),
               ),
+              if (_uploadedImageUrl != null) ...[
+                const SizedBox(height: 12),
+                JsButton('Change image', outlined: true, onPressed: _openUploadModal),
+              ],
+            ]),
+            oGap,
+            OSection(title: 'SRCM details', children: [
+              const OLabel('SRCM / Heartfulness ID Number', required: true),
+              TextFormField(
+                controller: _srcmIdController,
+                decoration: const InputDecoration(
+                  hintText: 'Enter your SRCM or Heartfulness ID number',
+                ),
+                validator: (value) {
+                  if (value == null || value.trim().isEmpty) {
+                    return 'Please enter SRCM ID number';
+                  }
+                  return null;
+                },
+              ),
+              oGap,
+              const OLabel('Satsang center name / city', required: true),
+              TextFormField(
+                controller: _satsangCenterController,
+                decoration: const InputDecoration(
+                  hintText: 'Enter Satsang center name or city',
+                ),
+                validator: (value) {
+                  if (value == null || value.trim().isEmpty) {
+                    return 'Please enter Satsang center name';
+                  }
+                  return null;
+                },
+              ),
+            ]),
+            oGap,
+            OSection(title: 'Preceptor', children: [
+              const OLabel('Preceptor\'s Name (frequently visited)', required: true),
+              TextFormField(
+                controller: _preceptorNameController,
+                decoration: const InputDecoration(
+                  hintText: 'Enter preceptor\'s name',
+                ),
+                validator: (value) {
+                  if (value == null || value.trim().isEmpty) {
+                    return 'Please enter preceptor\'s name';
+                  }
+                  return null;
+                },
+              ),
+              oGap,
+              const OLabel('Preceptor\'s Mobile Number', required: true),
+              TextFormField(
+                controller: _preceptorMobileController,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(
+                  hintText: 'Enter preceptor\'s mobile number',
+                ),
+                validator: (value) {
+                  if (value == null || value.trim().isEmpty) {
+                    return 'Please enter preceptor\'s mobile number';
+                  }
+                  return null;
+                },
+              ),
+              oGap,
+              const OLabel('Preceptor\'s Email'),
+              TextFormField(
+                controller: _preceptorEmailController,
+                keyboardType: TextInputType.emailAddress,
+                decoration: const InputDecoration(
+                  hintText: 'Enter preceptor\'s email',
+                ),
+              ),
+            ]),
+          ],
+        ),
+        // Upload Modal
+        if (!_isLoading && _uploadModalOpen) _buildUploadModal(),
+        // Confirmation Dialog
+        if (!_isLoading && _confirmDialogOpen) _buildConfirmDialog(),
+      ],
+    );
+  }
+
+  Widget _dialogCard({required List<Widget> children}) {
+    return Positioned.fill(
+      child: Material(
+        color: Colors.black54,
+        child: Center(
+          child: SingleChildScrollView(
+            child: Container(
+              margin: const EdgeInsets.all(20),
+              padding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: children,
+              ),
+            ),
+          ),
+        ),
       ),
     );
+  }
+
+  Widget _buildUploadModal() {
+    return _dialogCard(children: [
+      const Text(
+        'Image Upload',
+        style: Js.h2,
+        textAlign: TextAlign.center,
+      ),
+      const SizedBox(height: 16),
+      // Preview area
+      Container(
+        height: 160,
+        width: double.infinity,
+        decoration: BoxDecoration(
+          color: Js.greyBg,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: Js.line),
+        ),
+        child: _selectedFile != null
+            ? ClipRRect(
+                borderRadius: BorderRadius.circular(13),
+                child: Image.file(
+                  _selectedFile!,
+                  fit: BoxFit.cover,
+                ),
+              )
+            : const Center(
+                child: Icon(Icons.image_outlined, size: 40, color: Js.chipLine),
+              ),
+      ),
+      const SizedBox(height: 16),
+      // Image source selection buttons
+      Row(
+        children: [
+          Expanded(
+            child: JsButton(
+              'Gallery',
+              outlined: true,
+              onPressed: () => _pickImage(source: ImageSource.gallery),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: JsButton(
+              'Camera',
+              outlined: true,
+              onPressed: () => _pickImage(source: ImageSource.camera),
+            ),
+          ),
+        ],
+      ),
+      if (_selectedFile != null) ...[
+        const SizedBox(height: 8),
+        Text(
+          _selectedFile!.path.split('/').last,
+          style: Js.small,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
+        ),
+      ],
+      const SizedBox(height: 16),
+      // Upload button
+      JsButton(
+        'Upload Image',
+        busy: _isUploadingImage,
+        onPressed: _selectedFile == null ? null : _uploadImage,
+      ),
+      const SizedBox(height: 4),
+      // Cancel button
+      TextButton(
+        onPressed: () {
+          setState(() {
+            _uploadModalOpen = false;
+            _selectedFile = null;
+            _uploadError = null;
+          });
+        },
+        style: TextButton.styleFrom(foregroundColor: Js.muted),
+        child: const Text('Cancel'),
+      ),
+      if (_uploadError != null) ...[
+        const SizedBox(height: 8),
+        Text(
+          _uploadError!,
+          style: const TextStyle(color: AppColors.error, fontSize: 12),
+          textAlign: TextAlign.center,
+        ),
+      ],
+    ]);
+  }
+
+  Widget _buildConfirmDialog() {
+    return _dialogCard(children: [
+      const Text(
+        'Confirmation',
+        style: Js.h2,
+        textAlign: TextAlign.center,
+      ),
+      const SizedBox(height: 12),
+      const Text(
+        'Data submitted cannot be changed. Please ensure the information is correct before proceeding.',
+        style: Js.body,
+        textAlign: TextAlign.center,
+      ),
+      const SizedBox(height: 24),
+      Row(
+        children: [
+          Expanded(
+            child: JsButton(
+              'Back to edit',
+              outlined: true,
+              onPressed: () {
+                setState(() => _confirmDialogOpen = false);
+              },
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: JsButton(
+              'Confirm',
+              onPressed: () {
+                setState(() => _confirmDialogOpen = false);
+                _submitDetails();
+              },
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: 8),
+    ]);
   }
 }

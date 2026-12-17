@@ -2,15 +2,16 @@ import 'package:flutter/material.dart';
 
 class AppColors {
   // Primary Colors
-  static const Color primary = Color(0xFFEC4899);
-  static const Color secondary = Color(0xFFDB2777);
-  static const Color accent = Color(0xFFF43F5E);
+  // The same crimson and gold as on the website
+  static const Color primary = Color(0xFFC4223C);
+  static const Color secondary = Color(0xFFA21A31);
+  static const Color accent = Color(0xFFD19A1C);
 
   // Gradient
   static const List<Color> gradientColors = [
-    Color(0xFFEC4899),
-    Color(0xFFDB2777),
-    Color(0xFFF43F5E),
+    Color(0xFFC4223C),
+    Color(0xFFA21A31),
+    Color(0xFF861A2F),
   ];
 
   // Status Colors

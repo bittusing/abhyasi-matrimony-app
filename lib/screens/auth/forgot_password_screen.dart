@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../services/auth_service.dart';
-import '../../services/storage_service.dart';
 import '../../theme/colors.dart';
+import '../../theme/js.dart';
+import 'auth_ui.dart';
+import '../../utils/password.dart';
 
 class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({super.key});
@@ -20,9 +22,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   int _currentStep = 0; // 0: Phone, 1: OTP, 2: New Password
   bool _isLoading = false;
   bool _showPassword = false;
+  String? _sentTo; // "OTP sent to your mobile number." or the masked email address
   String? _forgotPasswordToken;
   final AuthService _authService = AuthService();
-  final StorageService _storageService = StorageService();
 
   @override
   void dispose() {
@@ -59,7 +61,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
 
     final phoneNumber =
         _phoneController.text.trim().replaceAll(RegExp(r'\D'), '');
-    if (phoneNumber.length < 10) {
+    if (phoneNumber.length < 5) {
       _showError('Please enter a valid mobile number');
       return;
     }
@@ -74,6 +76,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         setState(() {
           _isLoading = false;
           _currentStep = 1;
+          _sentTo = response.message;
         });
         _showSuccess(response.message ?? 'OTP sent successfully!');
       } else {
@@ -132,8 +135,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   }
 
   Future<void> _resetPassword() async {
-    if (_newPasswordController.text.length < 6) {
-      _showError('Password must be at least 6 characters');
+    final passwordError = checkPassword(_newPasswordController.text);
+    if (passwordError != null) {
+      _showError(passwordError);
       return;
     }
     if (_newPasswordController.text != _confirmPasswordController.text) {
@@ -149,258 +153,140 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     setState(() => _isLoading = true);
 
     try {
-      // Store original token temporarily (like webapp)
-      final originalToken = await _storageService.getToken();
-
-      // Set forgot password token temporarily
-      if (_forgotPasswordToken != null) {
-        await _storageService.setToken(_forgotPasswordToken!);
-      }
-
-      // Match webapp: POST /auth/updateForgottenPassword
-      final response = await _authService
-          .updateForgottenPassword(_newPasswordController.text);
-
-      // Restore original token (or remove if there wasn't one)
-      if (originalToken != null && originalToken.isNotEmpty) {
-        await _storageService.setToken(originalToken);
-      } else {
-        await _storageService.deleteToken();
-      }
-
-      if (response.success && mounted) {
-        setState(() => _isLoading = false);
-        _showSuccess(response.message ?? 'Password updated successfully!');
-        _forgotPasswordToken = null;
-
-        // Navigate to login after delay (like webapp)
-        await Future.delayed(const Duration(milliseconds: 1500));
-        if (mounted) {
-          context.go('/login');
-        }
-      } else {
-        setState(() => _isLoading = false);
-        _showError(
-            response.message ?? 'Failed to update password. Please try again.');
-      }
+      final response = await _authService.updateForgottenPassword(
+          _newPasswordController.text, _forgotPasswordToken!);
+      if (!mounted) return;
+      _forgotPasswordToken = null;
+      _showSuccess(response.message ?? 'Password updated successfully!');
+      context.go('/login');
     } catch (e) {
-      // Restore original token on error
-      final originalToken = await _storageService.getToken();
-      if (originalToken != null && originalToken.isNotEmpty) {
-        await _storageService.setToken(originalToken);
-      } else {
-        await _storageService.deleteToken();
-      }
-
+      if (!mounted) return;
       setState(() => _isLoading = false);
-      String errorMsg = e.toString().replaceAll(RegExp(r'^Exception:\s*'), '');
-      _showError(errorMsg.isNotEmpty
-          ? errorMsg
-          : 'Failed to update password. Please try again.');
+      _showError(e.toString());
+    }
+  }
+
+  void _back() {
+    if (_currentStep == 0) {
+      context.canPop() ? context.pop() : context.go('/login');
+    } else {
+      // From the OTP page go back to the number; from the password page start again.
+      setState(() => _currentStep = 0);
+    }
+  }
+
+  void _onButton() {
+    if (_currentStep == 0) {
+      _sendOtp();
+    } else if (_currentStep == 1) {
+      _verifyOtp();
+    } else {
+      _resetPassword();
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final List<Widget> fields;
+    switch (_currentStep) {
+      case 0:
+        fields = [
+          AuthField(
+            controller: _phoneController,
+            label: 'Mobile number',
+            hint: '90000 00000',
+            keyboardType: TextInputType.phone,
+            autofocus: true,
+            onSubmitted: (_) => _isLoading ? null : _sendOtp(),
+          ),
+          const SizedBox(height: 18),
+          const Text("We'll send you a 6 digit OTP", style: TextStyle(fontSize: 15.5, color: Js.text)),
+        ];
+        break;
+      case 1:
+        fields = [
+          AuthField(
+            controller: _otpController,
+            hint: '••••••',
+            keyboardType: TextInputType.number,
+            maxLength: 6,
+            autofocus: true,
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 26, letterSpacing: 14, fontWeight: FontWeight.w700, color: Js.ink),
+            onSubmitted: (_) => _isLoading ? null : _verifyOtp(),
+          ),
+          const SizedBox(height: 18),
+          Row(children: [
+            GestureDetector(
+              onTap: _isLoading ? null : () => setState(() => _currentStep = 0),
+              child: const Text('Change number', style: Js.link),
+            ),
+            const Spacer(),
+            GestureDetector(
+              onTap: _isLoading ? null : _sendOtp,
+              child: const Text('Resend OTP', style: Js.link),
+            ),
+          ]),
+        ];
+        break;
+      default:
+        fields = [
+          AuthField(
+            controller: _newPasswordController,
+            label: 'New password',
+            hint: 'New password',
+            obscure: !_showPassword,
+            autofocus: true,
+            suffix: EyeButton(!_showPassword, () => setState(() => _showPassword = !_showPassword)),
+          ),
+          const SizedBox(height: 8),
+          const Text('At least 8 characters, with a letter and a number', style: Js.small),
+          const SizedBox(height: 18),
+          AuthField(
+            controller: _confirmPasswordController,
+            label: 'Confirm password',
+            hint: 'Confirm password',
+            obscure: !_showPassword,
+            onSubmitted: (_) => _isLoading ? null : _resetPassword(),
+          ),
+        ];
+    }
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Forgot Password'),
-      ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Progress Indicator
-              Row(
-                children: [
-                  _buildStepIndicator(0, 'Phone'),
-                  _buildStepConnector(0),
-                  _buildStepIndicator(1, 'OTP'),
-                  _buildStepConnector(1),
-                  _buildStepIndicator(2, 'Reset'),
-                ],
-              ),
-              const SizedBox(height: 32),
-              // Form
-              Container(
-                padding: const EdgeInsets.all(24),
-                decoration: BoxDecoration(
-                  color: theme.cardColor,
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(color: theme.dividerColor),
+    return PopScope(
+      canPop: _currentStep == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _back();
+      },
+      child: AuthPage(
+        heading: _getStepTitle(),
+        subtitle: _getStepSubtitle(),
+        progress: StepBar(_currentStep + 1, 3),
+        onBack: _back,
+        buttonLabel: _getButtonText(),
+        busy: _isLoading,
+        onButton: _onButton,
+        footer: _currentStep == 0
+            ? Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                const Text('Remember your password? ', style: TextStyle(fontSize: 15, color: Js.text)),
+                GestureDetector(
+                  onTap: () => context.go('/login'),
+                  child: const Text('Login', style: TextStyle(fontSize: 15, color: Js.red, fontWeight: FontWeight.w700)),
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      _getStepTitle(),
-                      style: theme.textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      _getStepSubtitle(),
-                      style: theme.textTheme.bodyMedium,
-                    ),
-                    const SizedBox(height: 24),
-                    if (_currentStep == 0) ...[
-                      TextFormField(
-                        controller: _phoneController,
-                        keyboardType: TextInputType.phone,
-                        decoration: const InputDecoration(
-                          labelText: 'Mobile Number',
-                          hintText: '+91 90000 00000',
-                        ),
-                      ),
-                    ] else if (_currentStep == 1) ...[
-                      TextFormField(
-                        controller: _otpController,
-                        keyboardType: TextInputType.number,
-                        maxLength: 6,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 24,
-                          letterSpacing: 8,
-                        ),
-                        decoration: const InputDecoration(
-                          labelText: 'Enter OTP',
-                          hintText: '••••••',
-                          counterText: '',
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      TextButton(
-                        onPressed: _sendOtp,
-                        child: const Text('Resend OTP'),
-                      ),
-                    ] else ...[
-                      TextFormField(
-                        controller: _newPasswordController,
-                        obscureText: !_showPassword,
-                        decoration: InputDecoration(
-                          labelText: 'New Password',
-                          suffixIcon: IconButton(
-                            icon: Icon(
-                              _showPassword
-                                  ? Icons.visibility_off
-                                  : Icons.visibility,
-                            ),
-                            onPressed: () =>
-                                setState(() => _showPassword = !_showPassword),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      TextFormField(
-                        controller: _confirmPasswordController,
-                        obscureText: !_showPassword,
-                        decoration: const InputDecoration(
-                          labelText: 'Confirm Password',
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: 24),
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton(
-                        onPressed: _isLoading
-                            ? null
-                            : () {
-                                if (_currentStep == 0) {
-                                  _sendOtp();
-                                } else if (_currentStep == 1) {
-                                  _verifyOtp();
-                                } else {
-                                  _resetPassword();
-                                }
-                              },
-                        child: _isLoading
-                            ? const SizedBox(
-                                height: 20,
-                                width: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  valueColor: AlwaysStoppedAnimation<Color>(
-                                      Colors.white),
-                                ),
-                              )
-                            : Text(_getButtonText()),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
+              ])
+            : null,
+        children: fields,
       ),
-    );
-  }
-
-  Widget _buildStepIndicator(int step, String label) {
-    final isActive = _currentStep >= step;
-    final isCurrent = _currentStep == step;
-
-    return Expanded(
-      child: Column(
-        children: [
-          Container(
-            width: 32,
-            height: 32,
-            decoration: BoxDecoration(
-              color: isActive ? AppColors.primary : Colors.grey.shade300,
-              shape: BoxShape.circle,
-              border: isCurrent
-                  ? Border.all(color: AppColors.primary, width: 2)
-                  : null,
-            ),
-            child: Center(
-              child: isActive && !isCurrent
-                  ? const Icon(Icons.check, color: Colors.white, size: 16)
-                  : Text(
-                      '${step + 1}',
-                      style: TextStyle(
-                        color: isActive ? Colors.white : Colors.grey,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 12,
-              color: isActive ? AppColors.primary : Colors.grey,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildStepConnector(int step) {
-    final isActive = _currentStep > step;
-    return Container(
-      width: 40,
-      height: 2,
-      color: isActive ? AppColors.primary : Colors.grey.shade300,
     );
   }
 
   String _getStepTitle() {
     switch (_currentStep) {
       case 0:
-        return 'Enter Mobile Number';
+        return 'Forgot your password?';
       case 1:
-        return 'Verify OTP';
+        return 'Enter the OTP';
       case 2:
-        return 'Set New Password';
+        return 'Set a new password';
       default:
         return '';
     }
@@ -409,11 +295,11 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   String _getStepSubtitle() {
     switch (_currentStep) {
       case 0:
-        return 'We will send you an OTP to verify your identity.';
+        return 'Enter your registered mobile number. We will send you an OTP to verify it is you.';
       case 1:
-        return 'Enter the 6-digit code sent to your mobile number.';
+        return '${_sentTo ?? 'OTP sent to your mobile number.'} Enter the 6-digit code. It is valid for 10 minutes.';
       case 2:
-        return 'Create a new password for your account.';
+        return 'You will log in with your mobile number and this new password.';
       default:
         return '';
     }
@@ -426,7 +312,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       case 1:
         return 'Verify OTP';
       case 2:
-        return 'Reset Password';
+        return 'Reset password';
       default:
         return '';
     }

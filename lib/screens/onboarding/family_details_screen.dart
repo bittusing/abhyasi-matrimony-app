@@ -7,6 +7,8 @@ import '../../services/api_client.dart';
 import '../../theme/colors.dart';
 import '../../models/profile_models.dart';
 import '../../widgets/common/searchable_dropdown.dart';
+import '../../theme/js.dart';
+import 'onboarding_ui.dart';
 
 class FamilyDetailsScreen extends StatefulWidget {
   const FamilyDetailsScreen({super.key});
@@ -259,481 +261,239 @@ class _FamilyDetailsScreenState extends State<FamilyDetailsScreen> {
     required Function(int) onChanged,
     int max = 4,
   }) {
-    final theme = Theme.of(context);
+    Widget roundButton(IconData icon, VoidCallback? onTap) {
+      final enabled = onTap != null;
+      return Material(
+        color: enabled ? Js.redSoft : Js.greyBg,
+        shape: const CircleBorder(),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: SizedBox(
+            width: 34,
+            height: 34,
+            child: Icon(icon, size: 18, color: enabled ? Js.red : const Color(0xFFB8BDC6)),
+          ),
+        ),
+      );
+    }
+
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _buildLabel(label),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: List.generate(max + 1, (index) {
-            final count = index;
-            final isSelected = value == count;
-            return GestureDetector(
-              onTap: () => onChanged(count),
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                decoration: BoxDecoration(
-                  color: isSelected ? AppColors.primary : Colors.transparent,
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(
-                    color: isSelected ? AppColors.primary : theme.dividerColor,
-                    width: 2,
-                  ),
-                ),
+        OLabel(label),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: const Color(0xFFD7DBE2), width: 1.2),
+          ),
+          child: Row(
+            children: [
+              roundButton(Icons.remove, value > 0 ? () => onChanged(value - 1) : null),
+              Expanded(
                 child: Text(
-                  count == 0 ? 'None' : count.toString(),
-                  style: TextStyle(
-                    color: isSelected
-                        ? Colors.white
-                        : theme.textTheme.bodyLarge?.color,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 14,
-                  ),
+                  '$value',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: Js.ink),
                 ),
               ),
-            );
-          }),
+              roundButton(Icons.add, value < max ? () => onChanged(value + 1) : null),
+            ],
+          ),
         ),
       ],
     );
   }
 
-  Widget _buildLabel(String text, {bool isRequired = false}) {
-    return Text.rich(
-      TextSpan(
-        text: text,
-        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              fontWeight: FontWeight.w500,
-            ),
-        children: isRequired
-            ? [
-                const TextSpan(
-                  text: ' *',
-                  style: TextStyle(color: AppColors.primary),
-                ),
-              ]
-            : null,
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final lookupProvider = Provider.of<LookupProvider>(context);
 
-    return Scaffold(
-      body: SafeArea(
-        child: _isLoading
-            ? const Center(child: CircularProgressIndicator())
-            : SingleChildScrollView(
-                padding: const EdgeInsets.all(16),
-                child: Form(
-                  key: _formKey,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      // Progress indicator
-                      Container(
-                        height: 2,
-                        decoration: BoxDecoration(
-                          color: theme.dividerColor.withOpacity(0.3),
-                          borderRadius: BorderRadius.circular(1),
-                        ),
-                        child: FractionallySizedBox(
-                          widthFactor: 5 / 7,
-                          alignment: Alignment.centerLeft,
-                          child: Container(
-                            decoration: BoxDecoration(
-                              gradient: const LinearGradient(
-                                colors: AppColors.gradientColors,
-                              ),
-                              borderRadius: BorderRadius.circular(1),
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      // Step indicator
-                      Text(
-                        'STEP 5 OF 7',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: 2,
-                          color: AppColors.primary,
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 8),
-                      // Title
-                      Text(
-                        'Family details',
-                        style: theme.textTheme.headlineSmall?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Provide additional information about your family.',
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: theme.colorScheme.onSurface.withOpacity(0.7),
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 32),
-                      // Family Background Section
-                      Container(
-                        padding: const EdgeInsets.all(20),
-                        decoration: BoxDecoration(
-                          color: theme.cardColor,
-                          borderRadius: BorderRadius.circular(24),
-                          border: Border.all(
-                            color: theme.dividerColor.withOpacity(0.5),
-                          ),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'FAMILY BACKGROUND',
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                letterSpacing: 1,
-                                color: theme.colorScheme.onSurface
-                                    .withOpacity(0.5),
-                              ),
-                            ),
-                            const SizedBox(height: 16),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: SearchableDropdown(
-                                    label: 'Family Status',
-                                    value: _selectedFamilyStatus,
-                                    options: lookupProvider.familyStatusOptions,
-                                    hint: 'Select family status',
-                                    onChanged: (value) {
-                                      setState(
-                                          () => _selectedFamilyStatus = value);
-                                    },
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: SearchableDropdown(
-                                    label: 'Family Type',
-                                    value: _selectedFamilyType,
-                                    options: lookupProvider.familyTypeOptions,
-                                    hint: 'Select family type',
-                                    onChanged: (value) {
-                                      setState(
-                                          () => _selectedFamilyType = value);
-                                    },
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 16),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: SearchableDropdown(
-                                    label: 'Family Values',
-                                    value: _selectedFamilyValues,
-                                    options: lookupProvider.familyValuesOptions,
-                                    hint: 'Select family values',
-                                    onChanged: (value) {
-                                      setState(
-                                          () => _selectedFamilyValues = value);
-                                    },
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: SearchableDropdown(
-                                    label: 'Family Income',
-                                    value: _selectedFamilyIncome,
-                                    options: lookupProvider.incomeOptions,
-                                    hint: 'Select family income',
-                                    onChanged: (value) {
-                                      setState(
-                                          () => _selectedFamilyIncome = value);
-                                    },
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      // Family Members Section
-                      Container(
-                        padding: const EdgeInsets.all(20),
-                        decoration: BoxDecoration(
-                          color: theme.cardColor,
-                          borderRadius: BorderRadius.circular(24),
-                          border: Border.all(
-                            color: theme.dividerColor.withOpacity(0.5),
-                          ),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'FAMILY MEMBERS',
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                letterSpacing: 1,
-                                color: theme.colorScheme.onSurface
-                                    .withOpacity(0.5),
-                              ),
-                            ),
-                            const SizedBox(height: 16),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: SearchableDropdown(
-                                    label: 'Father\'s Occupation',
-                                    value: _selectedFatherOccupation,
-                                    options:
-                                        lookupProvider.fathersOccupationOptions,
-                                    hint: 'Select father\'s occupation',
-                                    onChanged: (value) {
-                                      setState(() =>
-                                          _selectedFatherOccupation = value);
-                                    },
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: SearchableDropdown(
-                                    label: 'Mother\'s Occupation',
-                                    value: _selectedMotherOccupation,
-                                    options:
-                                        lookupProvider.mothersOccupationOptions,
-                                    hint: 'Select mother\'s occupation',
-                                    onChanged: (value) {
-                                      setState(() =>
-                                          _selectedMotherOccupation = value);
-                                    },
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 16),
-                            // Brothers
-                            _buildCountSelector(
-                              label: 'Brothers',
-                              value: _brothers,
-                              onChanged: (count) {
-                                setState(() {
-                                  _brothers = count;
-                                  // Ensure married brothers doesn't exceed brothers
-                                  if (_marriedBrothers > count) {
-                                    _marriedBrothers = count;
-                                  }
-                                });
-                              },
-                              max: 4,
-                            ),
-                            // Married Brothers (only show if brothers > 0)
-                            if (_brothers > 0) ...[
-                              const SizedBox(height: 16),
-                              _buildCountSelector(
-                                label: 'Married Brothers',
-                                value: _marriedBrothers,
-                                onChanged: (count) {
-                                  setState(() => _marriedBrothers = count);
-                                },
-                                max: _brothers,
-                              ),
-                            ],
-                            const SizedBox(height: 16),
-                            // Sisters
-                            _buildCountSelector(
-                              label: 'Sisters',
-                              value: _sisters,
-                              onChanged: (count) {
-                                setState(() {
-                                  _sisters = count;
-                                  // Ensure married sisters doesn't exceed sisters
-                                  if (_marriedSisters > count) {
-                                    _marriedSisters = count;
-                                  }
-                                });
-                              },
-                              max: 4,
-                            ),
-                            // Married Sisters (only show if sisters > 0)
-                            if (_sisters > 0) ...[
-                              const SizedBox(height: 16),
-                              _buildCountSelector(
-                                label: 'Married Sisters',
-                                value: _marriedSisters,
-                                onChanged: (count) {
-                                  setState(() => _marriedSisters = count);
-                                },
-                                max: _sisters,
-                              ),
-                            ],
-                            const SizedBox(height: 16),
-                            // Living with parents
-                            SearchableDropdown(
-                              label: 'Living with parents',
-                              value: _livingWithParents,
-                              options: lookupProvider.livingWithParentsOptions,
-                              hint: 'Select option',
-                              onChanged: (value) {
-                                setState(() => _livingWithParents = value);
-                              },
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      // Additional Details Section
-                      Container(
-                        padding: const EdgeInsets.all(20),
-                        decoration: BoxDecoration(
-                          color: theme.cardColor,
-                          borderRadius: BorderRadius.circular(24),
-                          border: Border.all(
-                            color: theme.dividerColor.withOpacity(0.5),
-                          ),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'ADDITIONAL DETAILS',
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                letterSpacing: 1,
-                                color: theme.colorScheme.onSurface
-                                    .withOpacity(0.5),
-                              ),
-                            ),
-                            const SizedBox(height: 16),
-                            // Gothra (text input)
-                            _buildLabel('Gothra'),
-                            const SizedBox(height: 8),
-                            TextFormField(
-                              controller: _gothraController,
-                              decoration: InputDecoration(
-                                hintText: 'Enter gothra',
-                                filled: true,
-                                fillColor: theme.cardColor,
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                  borderSide:
-                                      BorderSide(color: theme.dividerColor),
-                                ),
-                                enabledBorder: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                  borderSide:
-                                      BorderSide(color: theme.dividerColor),
-                                ),
-                                focusedBorder: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                  borderSide: BorderSide(
-                                      color: AppColors.primary, width: 2),
-                                ),
-                              ),
-                              style: TextStyle(
-                                color: theme.textTheme.bodyLarge?.color,
-                              ),
-                            ),
-                            const SizedBox(height: 16),
-                            // My family based out of (country dropdown)
-                            SearchableDropdown(
-                              label: 'My family based out of',
-                              value: _selectedFamilyBaseLocation,
-                              options: lookupProvider.countries,
-                              hint: 'Select country',
-                              onChanged: (value) {
-                                if (value != null) {
-                                  setState(() {
-                                    _selectedFamilyBaseLocation = value;
-                                  });
-                                } else {
-                                  setState(() {
-                                    _selectedFamilyBaseLocation = null;
-                                  });
-                                }
-                              },
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 32),
-                      // Back and Next buttons
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          TextButton(
-                            onPressed: () {
-                              context.go('/srcm-details');
-                            },
-                            child: const Text('← Back'),
-                          ),
-                          Container(
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(999),
-                              gradient: const LinearGradient(
-                                colors: AppColors.gradientColors,
-                              ),
-                            ),
-                            child: ElevatedButton(
-                              onPressed: _isSubmitting ? null : _handleSubmit,
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: Colors.transparent,
-                                shadowColor: Colors.transparent,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 32,
-                                  vertical: 12,
-                                ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(999),
-                                ),
-                              ),
-                              child: _isSubmitting
-                                  ? const SizedBox(
-                                      height: 20,
-                                      width: 20,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        valueColor:
-                                            AlwaysStoppedAnimation<Color>(
-                                                Colors.white),
-                                      ),
-                                    )
-                                  : const Text(
-                                      'Next',
-                                      style: TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
+    return OnboardingFrame(
+      step: 5,
+      formKey: _formKey,
+      loading: _isLoading,
+      title: 'Family details',
+      subtitle: 'Provide additional information about your family.',
+      onBack: () => context.go('/srcm-details'),
+      busy: _isSubmitting,
+      onNext: _handleSubmit,
+      children: [
+        OSection(title: 'Family background', children: [
+          SearchableDropdown(
+            label: 'Family Status',
+            value: _selectedFamilyStatus,
+            options: lookupProvider.familyStatusOptions,
+            hint: 'Select family status',
+            onChanged: (value) {
+              setState(() => _selectedFamilyStatus = value);
+            },
+          ),
+          oGap,
+          SearchableDropdown(
+            label: 'Family Type',
+            value: _selectedFamilyType,
+            options: lookupProvider.familyTypeOptions,
+            hint: 'Select family type',
+            onChanged: (value) {
+              setState(() => _selectedFamilyType = value);
+            },
+          ),
+          oGap,
+          SearchableDropdown(
+            label: 'Family Values',
+            value: _selectedFamilyValues,
+            options: lookupProvider.familyValuesOptions,
+            hint: 'Select family values',
+            onChanged: (value) {
+              setState(() => _selectedFamilyValues = value);
+            },
+          ),
+          oGap,
+          SearchableDropdown(
+            label: 'Family Income',
+            value: _selectedFamilyIncome,
+            options: lookupProvider.incomeOptions,
+            hint: 'Select family income',
+            onChanged: (value) {
+              setState(() => _selectedFamilyIncome = value);
+            },
+          ),
+        ]),
+        oGap,
+        OSection(title: 'Family members', children: [
+          SearchableDropdown(
+            label: 'Father\'s Occupation',
+            value: _selectedFatherOccupation,
+            options: lookupProvider.fathersOccupationOptions,
+            hint: 'Select father\'s occupation',
+            onChanged: (value) {
+              setState(() => _selectedFatherOccupation = value);
+            },
+          ),
+          oGap,
+          SearchableDropdown(
+            label: 'Mother\'s Occupation',
+            value: _selectedMotherOccupation,
+            options: lookupProvider.mothersOccupationOptions,
+            hint: 'Select mother\'s occupation',
+            onChanged: (value) {
+              setState(() => _selectedMotherOccupation = value);
+            },
+          ),
+          oGap,
+          // Brothers, and married brothers (only shown if brothers > 0)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: _buildCountSelector(
+                  label: 'Brothers',
+                  value: _brothers,
+                  onChanged: (count) {
+                    setState(() {
+                      _brothers = count;
+                      // Ensure married brothers doesn't exceed brothers
+                      if (_marriedBrothers > count) {
+                        _marriedBrothers = count;
+                      }
+                    });
+                  },
+                  max: 4,
                 ),
               ),
-      ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _brothers > 0
+                    ? _buildCountSelector(
+                        label: 'Married Brothers',
+                        value: _marriedBrothers,
+                        onChanged: (count) {
+                          setState(() => _marriedBrothers = count);
+                        },
+                        max: _brothers,
+                      )
+                    : const SizedBox.shrink(),
+              ),
+            ],
+          ),
+          oGap,
+          // Sisters, and married sisters (only shown if sisters > 0)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: _buildCountSelector(
+                  label: 'Sisters',
+                  value: _sisters,
+                  onChanged: (count) {
+                    setState(() {
+                      _sisters = count;
+                      // Ensure married sisters doesn't exceed sisters
+                      if (_marriedSisters > count) {
+                        _marriedSisters = count;
+                      }
+                    });
+                  },
+                  max: 4,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _sisters > 0
+                    ? _buildCountSelector(
+                        label: 'Married Sisters',
+                        value: _marriedSisters,
+                        onChanged: (count) {
+                          setState(() => _marriedSisters = count);
+                        },
+                        max: _sisters,
+                      )
+                    : const SizedBox.shrink(),
+              ),
+            ],
+          ),
+          oGap,
+          SearchableDropdown(
+            label: 'Living with parents',
+            value: _livingWithParents,
+            options: lookupProvider.livingWithParentsOptions,
+            hint: 'Select option',
+            onChanged: (value) {
+              setState(() => _livingWithParents = value);
+            },
+          ),
+        ]),
+        oGap,
+        OSection(title: 'Additional details', children: [
+          const OLabel('Gothra'),
+          TextFormField(
+            controller: _gothraController,
+            decoration: const InputDecoration(hintText: 'Enter gothra'),
+            style: const TextStyle(fontSize: 16, color: Js.ink),
+          ),
+          oGap,
+          SearchableDropdown(
+            label: 'My family based out of',
+            value: _selectedFamilyBaseLocation,
+            options: lookupProvider.countries,
+            hint: 'Select country',
+            onChanged: (value) {
+              if (value != null) {
+                setState(() {
+                  _selectedFamilyBaseLocation = value;
+                });
+              } else {
+                setState(() {
+                  _selectedFamilyBaseLocation = null;
+                });
+              }
+            },
+          ),
+        ]),
+      ],
     );
   }
 }

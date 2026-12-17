@@ -189,7 +189,7 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen>
       'location': location,
       'avatar': primaryPic['url'],
       'allProfilePics': allProfilePics,
-      'verified': misc['isMembershipActive'] ?? false,
+      'verified': misc['isVerified'] ?? false,
       'isShortlisted': misc['isShortlisted'] ?? false,
       'isIgnored': misc['isIgnored'] ?? false,
       'isUnlocked': misc['isUnlocked'] ?? false,
@@ -423,9 +423,9 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen>
   Future<void> _handleUnlock() async {
     final confirmed = await showConfirmDialog(
       context,
-      title: 'Unlock Profile?',
-      description: 'This will cost you 1 heart coin!',
-      confirmLabel: 'Unlock',
+      title: 'View contact details?',
+      description: 'This uses 1 of your contact views. You can open this contact again any time for free.',
+      confirmLabel: 'View contact',
     );
 
     if (confirmed != true) return;
@@ -433,7 +433,7 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen>
     try {
       final response = await _profileService.unlockProfile(widget.profileId);
       if (response.success) {
-        _showToast('Profile unlocked successfully');
+        _showToast(response.message ?? 'Contact unlocked successfully.');
         _loadProfile();
       } else {
         if (response.redirectToMembership) {

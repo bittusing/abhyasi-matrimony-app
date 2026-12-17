@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
-import '../../widgets/common/header_widget.dart';
-import '../../widgets/common/sidebar_widget.dart';
-import '../../widgets/common/bottom_navigation_widget.dart';
+import '../../member/widgets/js_form.dart';
+import '../../theme/js.dart';
 
 class TermsScreen extends StatelessWidget {
   const TermsScreen({super.key});
@@ -11,49 +10,19 @@ class TermsScreen extends StatelessWidget {
     final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: const HeaderWidget(),
-      drawer: const SidebarWidget(),
+      backgroundColor: Colors.white,
+      appBar: const JsAppBar(title: 'Terms & Conditions'),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Header
-            Container(
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: theme.cardColor,
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: theme.dividerColor),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.05),
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Terms & Conditions',
-                    style: theme.textTheme.headlineMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: theme.textTheme.titleLarge?.color,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Review the legally binding terms that govern your use of Abhyasi Matrimony.',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.textTheme.bodySmall?.color,
-                    ),
-                  ),
-                ],
-              ),
+            // Intro
+            const Text(
+              'Review the legally binding terms that govern your use of Abhyasi Matrimony.',
+              style: _intro,
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 24),
 
             // Acceptance of Terms
             _buildSection(
@@ -259,7 +228,6 @@ class TermsScreen extends StatelessWidget {
           ],
         ),
       ),
-      bottomNavigationBar: const BottomNavigationWidget(),
     );
   }
 
@@ -268,40 +236,21 @@ class TermsScreen extends StatelessWidget {
     required String title,
     required List<String> paragraphs,
   }) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: theme.cardColor,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: theme.dividerColor),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
+    return Padding(
+        padding: const EdgeInsets.only(bottom: 26),
+        child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             title,
-            style: theme.textTheme.titleLarge?.copyWith(
-              fontWeight: FontWeight.w600,
-              color: theme.textTheme.titleLarge?.color,
-            ),
+            style: _heading,
           ),
           const SizedBox(height: 16),
           ...paragraphs.map((paragraph) => Padding(
                 padding: const EdgeInsets.only(bottom: 12),
                 child: Text(
                   paragraph,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    height: 1.6,
-                    color: theme.textTheme.bodySmall?.color,
-                  ),
+                  style: _body,
                 ),
               )),
         ],
@@ -315,39 +264,20 @@ class TermsScreen extends StatelessWidget {
     String? description,
     required List<String> bullets,
   }) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: theme.cardColor,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: theme.dividerColor),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
+    return Padding(
+        padding: const EdgeInsets.only(bottom: 26),
+        child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             title,
-            style: theme.textTheme.titleLarge?.copyWith(
-              fontWeight: FontWeight.w600,
-              color: theme.textTheme.titleLarge?.color,
-            ),
+            style: _heading,
           ),
           if (description != null) ...[
             const SizedBox(height: 8),
             Text(
               description,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                height: 1.6,
-                color: theme.textTheme.bodySmall?.color,
-              ),
+              style: _body,
             ),
           ],
           const SizedBox(height: 16),
@@ -356,20 +286,14 @@ class TermsScreen extends StatelessWidget {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
+                    const Text(
                       '• ',
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: theme.textTheme.bodySmall?.color,
-                      ),
+                      style: _bullet,
                     ),
                     Expanded(
                       child: Text(
                         bullet,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          height: 1.6,
-                          color: theme.textTheme.bodySmall?.color,
-                        ),
+                        style: _body,
                       ),
                     ),
                   ],
@@ -379,4 +303,9 @@ class TermsScreen extends StatelessWidget {
       ),
     );
   }
+
+  static const _heading = TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Js.ink, height: 1.3);
+  static const _body = TextStyle(fontSize: 15.5, height: 1.5, color: Js.text);
+  static const _bullet = TextStyle(fontSize: 15.5, height: 1.5, fontWeight: FontWeight.w700, color: Js.text);
+  static const _intro = TextStyle(fontSize: 15.5, height: 1.5, color: Js.muted);
 }

@@ -4,10 +4,8 @@ import 'package:go_router/go_router.dart';
 import '../../services/profile_service.dart';
 import '../../providers/lookup_provider.dart';
 import '../../theme/colors.dart';
-import '../../widgets/common/header_widget.dart';
-import '../../widgets/common/bottom_navigation_widget.dart';
-import '../../widgets/common/sidebar_widget.dart';
-import '../../widgets/common/searchable_dropdown.dart';
+import '../../theme/js.dart';
+import '../../member/widgets/js_form.dart';
 import '../../models/profile_models.dart';
 
 class EditAboutPage extends StatefulWidget {
@@ -140,7 +138,6 @@ class _EditAboutPageState extends State<EditAboutPage> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final lookupProvider = Provider.of<LookupProvider>(context);
 
     // Get lookup options
@@ -165,232 +162,82 @@ class _EditAboutPageState extends State<EditAboutPage> {
       LookupOption(label: 'No', value: 'N'),
     ];
 
-    if (_isLoading) {
-      return Scaffold(
-        appBar: const HeaderWidget(),
-        bottomNavigationBar: const BottomNavigationWidget(),
-        body: const Center(child: CircularProgressIndicator()),
-      );
-    }
-
-    if (_error != null || _profileData == null) {
-      return Scaffold(
-        appBar: const HeaderWidget(),
-        bottomNavigationBar: const BottomNavigationWidget(),
-        body: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(_error ?? 'Failed to load profile',
-                  style: const TextStyle(color: AppColors.error)),
-              const SizedBox(height: 16),
-              ElevatedButton(
-                onPressed: _loadData,
-                child: const Text('Retry'),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    final characterCount = _descriptionController.text.length;
-    final maxCharacters = 500;
-    final isOverLimit = characterCount > maxCharacters;
-
-    return Scaffold(
-      appBar: const HeaderWidget(),
-      drawer: const SidebarWidget(),
-      bottomNavigationBar: const BottomNavigationWidget(),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Header
-                Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: theme.cardColor,
-                    borderRadius: BorderRadius.circular(24),
-                    border:
-                        Border.all(color: theme.dividerColor.withOpacity(0.5)),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Edit Profile',
-                        style: theme.textTheme.headlineSmall?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Update your about me information',
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: theme.textTheme.bodySmall?.color,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 24),
-                // Form
-                Container(
-                  padding: const EdgeInsets.all(24),
-                  decoration: BoxDecoration(
-                    color: theme.cardColor,
-                    borderRadius: BorderRadius.circular(24),
-                    border:
-                        Border.all(color: theme.dividerColor.withOpacity(0.5)),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      // Description
-                      Text(
-                        'Tell us About YourSelf',
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      TextField(
-                        controller: _descriptionController,
-                        maxLines: 8,
-                        maxLength: maxCharacters,
-                        decoration: InputDecoration(
-                          hintText: 'Tell us about yourself...',
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: BorderSide(
-                              color:
-                                  isOverLimit ? Colors.red : theme.dividerColor,
-                            ),
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: BorderSide(
-                              color:
-                                  isOverLimit ? Colors.red : theme.dividerColor,
-                            ),
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: BorderSide(
-                              color:
-                                  isOverLimit ? Colors.red : AppColors.primary,
-                              width: 2,
-                            ),
-                          ),
-                          counterText: '$characterCount/$maxCharacters',
-                          counterStyle: TextStyle(
-                            color: isOverLimit
-                                ? Colors.red
-                                : theme.textTheme.bodySmall?.color,
-                          ),
-                        ),
-                        onChanged: (_) => setState(() {}),
-                      ),
-                      const SizedBox(height: 24),
-                      SearchableDropdown(
-                        label: 'Profile Managed By',
-                        value: _managedBy,
-                        options: managedByOptions,
-                        hint: 'Select Profile Managed By',
-                        onChanged: (value) =>
-                            setState(() => _managedBy = value),
-                      ),
-                      const SizedBox(height: 16),
-                      SearchableDropdown(
-                        label: 'Disability',
-                        value: _disability,
-                        options: disabilityOptions,
-                        hint: 'Select Disability',
-                        onChanged: (value) =>
-                            setState(() => _disability = value),
-                      ),
-                      const SizedBox(height: 16),
-                      SearchableDropdown(
-                        label: 'Body Type',
-                        value: _bodyType,
-                        options: bodyTypeOptions,
-                        hint: 'Select Body Type',
-                        onChanged: (value) => setState(() => _bodyType = value),
-                      ),
-                      const SizedBox(height: 16),
-                      SearchableDropdown(
-                        label: 'Thalassemia',
-                        value: _thalassemia,
-                        options: thalassemiaOptions,
-                        hint: 'Select Thalassemia',
-                        onChanged: (value) =>
-                            setState(() => _thalassemia = value),
-                      ),
-                      const SizedBox(height: 16),
-                      SearchableDropdown(
-                        label: 'HIV Positive',
-                        value: _hivPositive,
-                        options: hivPositiveOptions,
-                        hint: 'Select HIV Positive',
-                        onChanged: (value) =>
-                            setState(() => _hivPositive = value),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 24),
-                // Submit Button
-                Container(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(999),
-                    gradient: const LinearGradient(
-                      colors: AppColors.gradientColors,
-                    ),
-                  ),
-                  child: ElevatedButton(
-                    onPressed: _isSubmitting ? null : _handleSubmit,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.transparent,
-                      shadowColor: Colors.transparent,
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                    ),
-                    child: _isSubmitting
-                        ? const SizedBox(
-                            height: 20,
-                            width: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              valueColor:
-                                  AlwaysStoppedAnimation<Color>(Colors.white),
-                            ),
-                          )
-                        : const Text(
-                            'Update',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                  ),
-                ),
-              ],
+    if (!_isLoading && (_error != null || _profileData == null)) {
+      return JsEditFrame(
+        title: 'About Me',
+        children: [
+          const SizedBox(height: 80),
+          Text(_error ?? 'Failed to load profile',
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: AppColors.error)),
+          const SizedBox(height: 16),
+          Center(
+            child: TextButton(
+              onPressed: _loadData,
+              child: const Text('Retry', style: TextStyle(color: Js.red)),
             ),
           ),
+        ],
+      );
+    }
+
+    const maxCharacters = 500;
+
+    return JsEditFrame(
+      title: 'About Me',
+      formKey: _formKey,
+      loading: _isLoading,
+      saving: _isSubmitting,
+      onSave: _handleSubmit,
+      children: [
+        JsTextField(
+          controller: _descriptionController,
+          label: 'Tell us About YourSelf',
+          hint: 'Tell us about yourself...',
+          maxLines: 8,
+          maxLength: maxCharacters,
+          onChanged: (_) => setState(() {}),
         ),
-      ),
+        jsFieldGap,
+        JsSelect(
+          label: 'Profile Managed By',
+          value: _managedBy,
+          options: managedByOptions,
+          hint: 'Select Profile Managed By',
+          onChanged: (value) => setState(() => _managedBy = value),
+        ),
+        jsFieldGap,
+        JsSelect(
+          label: 'Disability',
+          value: _disability,
+          options: disabilityOptions,
+          hint: 'Select Disability',
+          onChanged: (value) => setState(() => _disability = value),
+        ),
+        jsFieldGap,
+        JsSelect(
+          label: 'Body Type',
+          value: _bodyType,
+          options: bodyTypeOptions,
+          hint: 'Select Body Type',
+          onChanged: (value) => setState(() => _bodyType = value),
+        ),
+        jsFieldGap,
+        JsSelect(
+          label: 'Thalassemia',
+          value: _thalassemia,
+          options: thalassemiaOptions,
+          hint: 'Select Thalassemia',
+          onChanged: (value) => setState(() => _thalassemia = value),
+        ),
+        jsFieldGap,
+        JsRadioRow(
+          label: 'HIV Positive',
+          value: _hivPositive,
+          options: hivPositiveOptions,
+          onChanged: (value) => setState(() => _hivPositive = value),
+        ),
+      ],
     );
   }
 }
-
-
-
-

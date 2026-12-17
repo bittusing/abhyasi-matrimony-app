@@ -17,6 +17,17 @@ class ApiProfile {
   final String? gender;
   final List<ProfilePic>? profilePic;
 
+  /// Short name such as "R Sharma"
+  final String? displayName;
+
+  /// Readable names of the codes above: city, state, caste, occupation, income, ...
+  final Map<String, dynamic> labels;
+  final String? sentInterest;
+  final bool isShortlisted;
+  final bool isVerified;
+  final bool isPaid;
+  final String? lastActiveAt;
+
   ApiProfile({
     this.id,
     this.clientID,
@@ -35,6 +46,13 @@ class ApiProfile {
     this.qualification,
     this.gender,
     this.profilePic,
+    this.displayName,
+    this.labels = const {},
+    this.sentInterest,
+    this.isShortlisted = false,
+    this.isVerified = false,
+    this.isPaid = false,
+    this.lastActiveAt,
   });
 
   factory ApiProfile.fromJson(Map<String, dynamic> json) {
@@ -80,6 +98,13 @@ class ApiProfile {
       profilePic: (json['profilePic'] as List<dynamic>?)
           ?.map((pic) => ProfilePic.fromJson(pic))
           .toList(),
+      displayName: toString(json['displayName']),
+      labels: json['labels'] is Map<String, dynamic> ? json['labels'] : const {},
+      sentInterest: toString(json['sentInterest']),
+      isShortlisted: json['isShortlisted'] == true,
+      isVerified: json['isVerified'] == true,
+      isPaid: json['isPaid'] == true,
+      lastActiveAt: toString(json['lastActiveAt']),
     );
   }
 }
@@ -87,8 +112,9 @@ class ApiProfile {
 class ProfilePic {
   final String? id;
   final String? s3Link;
+  final bool primary;
 
-  ProfilePic({this.id, this.s3Link});
+  ProfilePic({this.id, this.s3Link, this.primary = false});
 
   factory ProfilePic.fromJson(Map<String, dynamic> json) {
     // Handle both int and String IDs
@@ -100,6 +126,7 @@ class ProfilePic {
     return ProfilePic(
       id: idValue,
       s3Link: json['s3Link']?.toString(),
+      primary: json['primary'] == true,
     );
   }
 }
@@ -108,12 +135,16 @@ class ApiProfileResponse {
   final String status;
   final List<ApiProfile> data;
   final int? notificationCount;
+  final int total;
+  final bool hasMore;
 
   ApiProfileResponse({
     required this.status,
     required this.data,
     this.notificationCount,
-  });
+    int? total,
+    this.hasMore = false,
+  }) : total = total ?? data.length;
 
   bool get success => status == 'success';
 
@@ -143,6 +174,8 @@ class ApiProfileResponse {
       status: json['status'] ?? 'success',
       data: profiles,
       notificationCount: json['notificationCount'],
+      total: json['total'],
+      hasMore: json['hasMore'] == true,
     );
   }
 }
@@ -271,7 +304,7 @@ class MyProfileResponse {
 
   factory MyProfileResponse.fromJson(Map<String, dynamic> json) {
     return MyProfileResponse(
-      success: json['success'] ?? false,
+      success: json['status'] == 'success' || json['success'] == true,
       data: json['data'],
     );
   }
@@ -281,14 +314,14 @@ class UnlockProfileResponse {
   final bool success;
   final String? message;
   final String? code;
-  final int? remainingCoins;
+  final int? contactViewsLeft;
   final bool redirectToMembership;
 
   UnlockProfileResponse({
     required this.success,
     this.message,
     this.code,
-    this.remainingCoins,
+    this.contactViewsLeft,
     this.redirectToMembership = false,
   });
 
@@ -301,7 +334,7 @@ class UnlockProfileResponse {
       success: json['code'] != 'CH400' && json['status'] == 'success',
       message: json['message'] ?? (err is Map ? err['msg'] : null),
       code: json['code'],
-      remainingCoins: json['remainingCoins'],
+      contactViewsLeft: json['contactViewsLeft'],
       redirectToMembership: redirectToMembership,
     );
   }
@@ -310,9 +343,8 @@ class UnlockProfileResponse {
 class MembershipPlanApi {
   final String id;
   final String? planName;
-  final int membershipAmount;
+  final num membershipAmount;
   final int duration;
-  final int heartCoins;
   final String? currency;
   final List<String>? features;
 
@@ -321,28 +353,16 @@ class MembershipPlanApi {
     this.planName,
     required this.membershipAmount,
     required this.duration,
-    required this.heartCoins,
     this.currency,
     this.features,
   });
 
   factory MembershipPlanApi.fromJson(Map<String, dynamic> json) {
-    // heartCoins can be a string or int from API
-    int parseHeartCoins(dynamic value) {
-      if (value == null) return 0;
-      if (value is int) return value;
-      if (value is String) {
-        return int.tryParse(value) ?? 0;
-      }
-      return 0;
-    }
-
     return MembershipPlanApi(
       id: json['_id'] ?? json['id'],
       planName: json['planName'],
       membershipAmount: json['membershipAmount'] ?? 0,
       duration: json['duration'] ?? 0,
-      heartCoins: parseHeartCoins(json['heartCoins']),
       currency: json['currency'] ?? 'INR',
       features: (json['features'] as List<dynamic>?)
           ?.map((f) => f.toString())
@@ -384,31 +404,30 @@ class MembershipDetailsResponse {
 class MembershipData {
   final String? planName;
   final String? memberShipExpiryDate;
-  final int heartCoins;
+  final int daysLeft;
+
+  /// One line per benefit, e.g. "Contact views: 18 of 25 left".
+  final List<String> benefits;
   final String? membership_id;
 
   MembershipData({
     this.planName,
     this.memberShipExpiryDate,
-    this.heartCoins = 0,
+    this.daysLeft = 0,
+    this.benefits = const [],
     this.membership_id,
   });
 
   factory MembershipData.fromJson(Map<String, dynamic> json) {
-    // heartCoins can be null or a number from API
-    int parseHeartCoins(dynamic value) {
-      if (value == null) return 0;
-      if (value is int) return value;
-      if (value is String) {
-        return int.tryParse(value) ?? 0;
-      }
-      return 0;
-    }
-
     return MembershipData(
       planName: json['planName'],
       memberShipExpiryDate: json['memberShipExpiryDate'],
-      heartCoins: parseHeartCoins(json['heartCoins']),
+      daysLeft: json['daysLeft'] ?? 0,
+      benefits: ((json['benefits'] as List<dynamic>?) ?? [])
+          .map((b) => b['type'] == 'count'
+              ? '${b['label']}: ${b['remaining']} of ${b['total']} left'
+              : b['label'].toString())
+          .toList(),
       membership_id: json['membership_id'],
     );
   }
@@ -416,7 +435,10 @@ class MembershipData {
 
 class PaymentOrderResponse {
   final String orderId;
-  final int amount;
+  final num amount;
+
+  /// true for a free plan: it has started already and nothing has to be paid
+  final bool activated;
   final String currency;
   final String? keyId;
   final String? message;
@@ -425,6 +447,7 @@ class PaymentOrderResponse {
     required this.orderId,
     required this.amount,
     required this.currency,
+    this.activated = false,
     this.keyId,
     this.message,
   });
@@ -435,6 +458,7 @@ class PaymentOrderResponse {
       orderId: data['orderId'] ?? '',
       amount: data['amount'] ?? 0,
       currency: data['currency'] ?? 'INR',
+      activated: json['activated'] == true,
       keyId: data['keyId'] ?? data['key'],
       message: data['message'] ?? json['message'],
     );

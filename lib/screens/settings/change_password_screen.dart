@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../theme/colors.dart';
+import '../../utils/password.dart';
 import '../../services/auth_service.dart';
+import '../../member/widgets/js_form.dart';
+import '../../theme/js.dart';
 
 class ChangePasswordScreen extends StatefulWidget {
   const ChangePasswordScreen({super.key});
@@ -80,164 +83,94 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     }
   }
 
+  void _back() {
+    if (Navigator.canPop(context)) {
+      context.pop();
+    } else {
+      context.go('/');
+    }
+  }
+
+  Widget _passwordField({
+    required TextEditingController controller,
+    required String label,
+    required bool visible,
+    required VoidCallback onToggle,
+    required FormFieldValidator<String> validator,
+  }) {
+    return TextFormField(
+      controller: controller,
+      obscureText: !visible,
+      validator: validator,
+      style: const TextStyle(fontSize: 18, color: Js.ink, height: 1.3),
+      decoration: InputDecoration(
+        labelText: label,
+
+        suffixIconConstraints: const BoxConstraints(minWidth: 40, minHeight: 36),
+        suffixIcon: IconButton(
+          visualDensity: VisualDensity.compact,
+          splashRadius: 20,
+          icon: Icon(
+            visible ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+            size: 22,
+            color: const Color(0xFF8A919C),
+          ),
+          onPressed: onToggle,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Scaffold(
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.black),
-          onPressed: () {
-            if (Navigator.canPop(context)) {
-              context.pop();
-            } else {
-              context.go('/');
+    return JsEditFrame(
+      title: 'Change Password',
+      formKey: _formKey,
+      onBack: _back,
+      onSave: _handleChangePassword,
+      saving: _isLoading,
+      children: [
+        const Text('Enter your current password and new password.', style: Js.body),
+        const SizedBox(height: 28),
+        _passwordField(
+          controller: _currentPasswordController,
+          label: 'Current Password',
+          visible: _showCurrentPassword,
+          onToggle: () => setState(() => _showCurrentPassword = !_showCurrentPassword),
+          validator: (value) {
+            if (value == null || value.isEmpty) {
+              return 'Please enter current password';
             }
+            return null;
           },
         ),
-        title: const Text(
-          'Change Password',
-          style: TextStyle(
-            color: Colors.black,
-            fontSize: 18,
-            fontWeight: FontWeight.w600,
-          ),
+        jsFieldGap,
+        _passwordField(
+          controller: _newPasswordController,
+          label: 'New Password',
+          visible: _showNewPassword,
+          onToggle: () => setState(() => _showNewPassword = !_showNewPassword),
+          validator: (value) {
+            if (value == null || value.isEmpty) {
+              return 'Please enter new password';
+            }
+            return checkPassword(value);
+          },
         ),
-        centerTitle: true,
-      ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(24),
-                  decoration: BoxDecoration(
-                    color: theme.cardColor,
-                    borderRadius: BorderRadius.circular(24),
-                    border: Border.all(color: theme.dividerColor),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Change Password',
-                        style: theme.textTheme.headlineSmall?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Enter your current password and new password.',
-                        style: theme.textTheme.bodyMedium,
-                      ),
-                      const SizedBox(height: 24),
-                      // Current Password
-                      TextFormField(
-                        controller: _currentPasswordController,
-                        obscureText: !_showCurrentPassword,
-                        decoration: InputDecoration(
-                          labelText: 'Current Password',
-                          suffixIcon: IconButton(
-                            icon: Icon(
-                              _showCurrentPassword
-                                  ? Icons.visibility_off
-                                  : Icons.visibility,
-                            ),
-                            onPressed: () => setState(() =>
-                                _showCurrentPassword = !_showCurrentPassword),
-                          ),
-                        ),
-                        validator: (value) {
-                          if (value == null || value.isEmpty) {
-                            return 'Please enter current password';
-                          }
-                          return null;
-                        },
-                      ),
-                      const SizedBox(height: 16),
-                      // New Password
-                      TextFormField(
-                        controller: _newPasswordController,
-                        obscureText: !_showNewPassword,
-                        decoration: InputDecoration(
-                          labelText: 'New Password',
-                          suffixIcon: IconButton(
-                            icon: Icon(
-                              _showNewPassword
-                                  ? Icons.visibility_off
-                                  : Icons.visibility,
-                            ),
-                            onPressed: () => setState(
-                                () => _showNewPassword = !_showNewPassword),
-                          ),
-                        ),
-                        validator: (value) {
-                          if (value == null || value.isEmpty) {
-                            return 'Please enter new password';
-                          }
-                          if (value.length < 6) {
-                            return 'Password must be at least 6 characters';
-                          }
-                          return null;
-                        },
-                      ),
-                      const SizedBox(height: 16),
-                      // Confirm Password
-                      TextFormField(
-                        controller: _confirmPasswordController,
-                        obscureText: !_showConfirmPassword,
-                        decoration: InputDecoration(
-                          labelText: 'Confirm New Password',
-                          suffixIcon: IconButton(
-                            icon: Icon(
-                              _showConfirmPassword
-                                  ? Icons.visibility_off
-                                  : Icons.visibility,
-                            ),
-                            onPressed: () => setState(() =>
-                                _showConfirmPassword = !_showConfirmPassword),
-                          ),
-                        ),
-                        validator: (value) {
-                          if (value != _newPasswordController.text) {
-                            return 'Passwords do not match';
-                          }
-                          return null;
-                        },
-                      ),
-                      const SizedBox(height: 24),
-                      // Submit Button
-                      SizedBox(
-                        width: double.infinity,
-                        child: ElevatedButton(
-                          onPressed: _isLoading ? null : _handleChangePassword,
-                          child: _isLoading
-                              ? const SizedBox(
-                                  height: 20,
-                                  width: 20,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    valueColor: AlwaysStoppedAnimation<Color>(
-                                        Colors.white),
-                                  ),
-                                )
-                              : const Text('Change Password'),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
+        jsFieldGap,
+        _passwordField(
+          controller: _confirmPasswordController,
+          label: 'Confirm New Password',
+          visible: _showConfirmPassword,
+          onToggle: () => setState(() => _showConfirmPassword = !_showConfirmPassword),
+          validator: (value) {
+            if (value != _newPasswordController.text) {
+              return 'Passwords do not match';
+            }
+            return null;
+          },
         ),
-      ),
+      ],
     );
   }
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../models/profile_models.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import '../../services/profile_service.dart';

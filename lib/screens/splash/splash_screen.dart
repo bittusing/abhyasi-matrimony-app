@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import '../../providers/auth_provider.dart';
+import '../../utils/screen_routes.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -30,32 +31,12 @@ class _SplashScreenState extends State<SplashScreen> {
     // Navigate based on authentication status
     if (mounted && !_hasNavigated) {
       _hasNavigated = true;
-      // Add a small delay to ensure smooth transition
-      await Future.delayed(const Duration(milliseconds: 300));
 
       if (mounted) {
         if (authProvider.isAuthenticated) {
-          // Navigate based on screenName (only go to dashboard if screenName is "dashboard")
-          final screenName = authProvider.user?.screenName
-                  ?.toLowerCase()
-                  .replaceAll(RegExp(r'\s+'), '') ??
-              '';
-          final routeMap = {
-            'personaldetails': '/personal-details',
-            'careerdetails': '/career-details',
-            'socialdetails': '/social-details',
-            'srcmdetails': '/srcm-details',
-            'familydetails': '/family-details',
-            'partnerpreferences': '/partner-preference',
-            'aboutyou': '/about-you',
-            'underverification': '/verification-pending',
-            'dashboard': '/',
-          };
-          // Only go to dashboard if screenName is explicitly "dashboard"
-          final redirectPath = routeMap[screenName] ?? '/personal-details';
-          context.go(redirectPath);
+          context.go(routeForScreen(authProvider.user?.screenName));
         } else {
-          context.go('/login');
+          context.go('/welcome');
         }
       }
     }

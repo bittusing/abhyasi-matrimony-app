@@ -94,7 +94,7 @@ class VerifyOtpResponse {
     final status = json['status']?.toString() ?? '';
     return VerifyOtpResponse(
       token: json['token'],
-      userId: json['userId'],
+      userId: json['userId'] ?? json['id'],
       message: json['message'],
       status: status,
       success: status == 'success' || json['code'] == 'CH200',
@@ -144,7 +144,6 @@ class UserProfileData {
   final String? phoneNumber;
   final String? heartsId;
   final String? planName;
-  final int? heartCoins;
   final String? avatarUrl;
 
   UserProfileData({
@@ -154,7 +153,6 @@ class UserProfileData {
     this.phoneNumber,
     this.heartsId,
     this.planName,
-    this.heartCoins,
     this.avatarUrl,
   });
 
@@ -166,7 +164,6 @@ class UserProfileData {
       phoneNumber: json['phoneNumber'],
       heartsId: json['heartsId']?.toString(),
       planName: json['planName'],
-      heartCoins: json['heartCoins'],
       avatarUrl: json['avatarUrl'],
     );
   }

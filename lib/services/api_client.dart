@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:http/http.dart' as http;
@@ -5,127 +6,133 @@ import 'package:http_parser/http_parser.dart';
 import 'storage_service.dart';
 import '../config/api_config.dart';
 
+/// Something went wrong with a request. [toString] is a message that can be shown to the member.
+class ApiException implements Exception {
+  final String message;
+
+  /// null when the server could not be reached
+  final int? statusCode;
+
+  /// The `err` part of the answer, when the server sent more than a message
+  final dynamic details;
+
+  ApiException(this.message, {this.statusCode, this.details});
+
+  bool get isOffline => statusCode == null;
+
+  @override
+  String toString() => message;
+}
+
 class ApiClient {
+  static const Duration _timeout = Duration(seconds: 25);
+  static const Duration _uploadTimeout = Duration(minutes: 2);
+
+  /// One connection for the whole app: opening a new one for every request is slow.
+  static final http.Client _http = http.Client();
+
+  /// Called when the server no longer accepts the login.
+  static void Function()? onUnauthorized;
+
   final StorageService _storageService = StorageService();
-  final String _baseUrl = ApiConfig.apiBaseUrl;
 
-  Future<Map<String, String>> _getHeaders() async {
-    final token = await _storageService.getToken();
-    final headers = {
-      'Content-Type': 'application/json',
-    };
-    if (token != null) {
-      headers['Authorization'] = 'Bearer $token';
-    }
-    return headers;
-  }
-
-  String _normalizeUrl(String path) {
-    final normalizedPath = path.startsWith('/') ? path : '/$path';
-    return '$_baseUrl$normalizedPath';
-  }
+  Uri _url(String path) =>
+      Uri.parse('${ApiConfig.apiBaseUrl}${path.startsWith('/') ? path : '/$path'}');
 
   Future<T> request<T>({
     required String path,
     required String method,
     Map<String, dynamic>? body,
     T Function(dynamic json)? fromJson,
+    String? token,
   }) async {
-    final url = Uri.parse(_normalizeUrl(path));
-    final headers = await _getHeaders();
+    final request = http.Request(method.toUpperCase(), _url(path));
+    request.headers['Content-Type'] = 'application/json';
+    if (body != null) request.body = jsonEncode(body);
+    return _send(request, _timeout, fromJson, token);
+  }
 
-    http.Response response;
+  Future<T> _send<T>(http.BaseRequest request, Duration timeout,
+      T Function(dynamic json)? fromJson, String? token) async {
+    final savedToken = token ?? await _storageService.getToken();
+    if (savedToken != null) {
+      request.headers['Authorization'] = 'Bearer $savedToken';
+    }
 
-    switch (method.toUpperCase()) {
-      case 'GET':
-        response = await http.get(url, headers: headers);
-        break;
-      case 'POST':
-        response = await http.post(
-          url,
-          headers: headers,
-          body: body != null ? jsonEncode(body) : null,
-        );
-        break;
-      case 'PUT':
-        response = await http.put(
-          url,
-          headers: headers,
-          body: body != null ? jsonEncode(body) : null,
-        );
-        break;
-      case 'PATCH':
-        response = await http.patch(
-          url,
-          headers: headers,
-          body: body != null ? jsonEncode(body) : null,
-        );
-        break;
-      case 'DELETE':
-        response = await http.delete(url, headers: headers);
-        break;
-      default:
-        throw Exception('Unsupported HTTP method: $method');
+    final http.Response response;
+    try {
+      response = await (() async =>
+          http.Response.fromStream(await _http.send(request)))()
+          .timeout(timeout);
+    } on TimeoutException {
+      throw ApiException('The server is taking too long. Please try again.');
+    } catch (_) {
+      throw ApiException(
+          'No internet connection. Please check your network and try again.');
     }
 
     if (response.statusCode >= 200 && response.statusCode < 300) {
       if (response.statusCode == 204 || response.body.isEmpty) {
         return null as T;
       }
-      final jsonData = jsonDecode(response.body);
-      if (fromJson != null) {
-        return fromJson(jsonData);
-      }
-      return jsonData as T;
-    } else {
-      String errorMessage = 'Unknown error';
-      try {
-        final errorData = jsonDecode(response.body);
-        if (errorData['err'] is String) {
-          errorMessage = errorData['err'];
-        } else if (errorData['err']?['msg'] != null) {
-          errorMessage = errorData['err']['msg'];
-        } else if (errorData['message'] != null) {
-          errorMessage = errorData['message'];
-        } else if (errorData['error'] != null) {
-          errorMessage = errorData['error'];
-        }
-      } catch (_) {
-        errorMessage = response.body.isNotEmpty
-            ? response.body
-            : 'Request failed with status ${response.statusCode}';
-      }
-      throw Exception(errorMessage);
+      final json = jsonDecode(utf8.decode(response.bodyBytes));
+      return fromJson != null ? fromJson(json) : json as T;
     }
+    // A temporary token (password reset) must not end the normal login.
+    if (response.statusCode == 401 && token == null && savedToken != null) {
+      onUnauthorized?.call();
+    }
+    throw _errorOf(response);
   }
 
-  Future<T> get<T>(String path, {T Function(dynamic json)? fromJson}) {
-    return request<T>(path: path, method: 'GET', fromJson: fromJson);
+  ApiException _errorOf(http.Response response) {
+    String? message;
+    dynamic details;
+    try {
+      final data = jsonDecode(utf8.decode(response.bodyBytes));
+      details = data['err'];
+      message = (details is String
+              ? details
+              : details is Map
+                  ? details['msg']
+                  : null) ??
+          data['message'] ??
+          data['error'];
+    } catch (_) {
+      // Not JSON, for example an error page of the web server
+    }
+    return ApiException(
+      message ?? 'Something went wrong. Please try again.',
+      statusCode: response.statusCode,
+      details: details,
+    );
   }
+
+  Future<T> get<T>(String path, {T Function(dynamic json)? fromJson}) =>
+      request<T>(path: path, method: 'GET', fromJson: fromJson);
 
   Future<T> post<T>(String path,
-      {Map<String, dynamic>? body, T Function(dynamic json)? fromJson}) {
-    return request<T>(
-        path: path, method: 'POST', body: body, fromJson: fromJson);
-  }
+          {Map<String, dynamic>? body,
+          T Function(dynamic json)? fromJson,
+          String? token}) =>
+      request<T>(
+          path: path,
+          method: 'POST',
+          body: body,
+          fromJson: fromJson,
+          token: token);
 
   Future<T> put<T>(String path,
-      {Map<String, dynamic>? body, T Function(dynamic json)? fromJson}) {
-    return request<T>(
-        path: path, method: 'PUT', body: body, fromJson: fromJson);
-  }
+          {Map<String, dynamic>? body, T Function(dynamic json)? fromJson}) =>
+      request<T>(path: path, method: 'PUT', body: body, fromJson: fromJson);
 
   Future<T> patch<T>(String path,
-      {Map<String, dynamic>? body, T Function(dynamic json)? fromJson}) {
-    return request<T>(
-        path: path, method: 'PATCH', body: body, fromJson: fromJson);
-  }
+          {Map<String, dynamic>? body, T Function(dynamic json)? fromJson}) =>
+      request<T>(path: path, method: 'PATCH', body: body, fromJson: fromJson);
 
   Future<T> delete<T>(String path,
-      {Map<String, dynamic>? body, T Function(dynamic json)? fromJson}) {
-    return request<T>(
-        path: path, method: 'DELETE', body: body, fromJson: fromJson);
-  }
+          {Map<String, dynamic>? body, T Function(dynamic json)? fromJson}) =>
+      request<T>(path: path, method: 'DELETE', body: body, fromJson: fromJson);
 
   // Multipart upload for images
   Future<T> uploadFile<T>({
@@ -135,63 +142,17 @@ class ApiClient {
     Map<String, String>? additionalFields,
     T Function(dynamic json)? fromJson,
   }) async {
-    final url = Uri.parse(_normalizeUrl(path));
-    final token = await _storageService.getToken();
-
-    final request = http.MultipartRequest('POST', url);
-
-    if (token != null) {
-      request.headers['Authorization'] = 'Bearer $token';
-    }
-
-    // Add file
-    final fileStream = file.openRead();
-    final fileLength = await file.length();
-    final multipartFile = http.MultipartFile(
-      fieldName,
-      fileStream,
-      fileLength,
-      filename: file.path.split('/').last,
-      contentType: MediaType('image', 'jpeg'),
-    );
-    request.files.add(multipartFile);
-
-    // Add additional fields
-    if (additionalFields != null) {
-      request.fields.addAll(additionalFields);
-    }
-
-    final streamedResponse = await request.send();
-    final response = await http.Response.fromStream(streamedResponse);
-
-    if (response.statusCode >= 200 && response.statusCode < 300) {
-      if (response.statusCode == 204 || response.body.isEmpty) {
-        return null as T;
-      }
-      final jsonData = jsonDecode(response.body);
-      if (fromJson != null) {
-        return fromJson(jsonData);
-      }
-      return jsonData as T;
-    } else {
-      String errorMessage = 'Unknown error';
-      try {
-        final errorData = jsonDecode(response.body);
-        if (errorData['err'] is String) {
-          errorMessage = errorData['err'];
-        } else if (errorData['err']?['msg'] != null) {
-          errorMessage = errorData['err']['msg'];
-        } else if (errorData['message'] != null) {
-          errorMessage = errorData['message'];
-        } else if (errorData['error'] != null) {
-          errorMessage = errorData['error'];
-        }
-      } catch (_) {
-        errorMessage = response.body.isNotEmpty
-            ? response.body
-            : 'Request failed with status ${response.statusCode}';
-      }
-      throw Exception(errorMessage);
-    }
+    final name = file.path.split('/').last;
+    final extension = name.split('.').last.toLowerCase();
+    final request = http.MultipartRequest('POST', _url(path))
+      ..files.add(await http.MultipartFile.fromPath(
+        fieldName,
+        file.path,
+        filename: name,
+        contentType: MediaType(
+            'image', const ['png', 'webp'].contains(extension) ? extension : 'jpeg'),
+      ))
+      ..fields.addAll(additionalFields ?? const {});
+    return _send(request, _uploadTimeout, fromJson, null);
   }
 }

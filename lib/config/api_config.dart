@@ -1,8 +1,15 @@
 class ApiConfig {
-  static const String apiBaseUrl = 'https://backendapp.connectingheart.co.in/api';
-  static const String backendBaseUrl = 'https://backendapp.connectingheart.co.in';
+  /// The live server. For a local server build with
+  /// --dart-define=API_ORIGIN=http://10.0.2.2:3856
+  static const String backendBaseUrl = String.fromEnvironment(
+    'API_ORIGIN',
+    defaultValue: 'https://api.abhyasimatrimony.in',
+  );
+  static const String apiBaseUrl = '$backendBaseUrl/api';
 
-  static String buildImageUrl(String clientId, String imageId) {
-    return '$backendBaseUrl/api/profile/file/$clientId/$imageId';
+  /// [width] is 160, 480 or 960: the server sends a smaller file, which loads much faster.
+  static String buildImageUrl(String clientId, String imageId,
+      {int width = 960}) {
+    return '$apiBaseUrl/profile/file/$clientId/$imageId?w=$width';
   }
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import '../services/api_client.dart';
 import '../services/auth_service.dart';
 import '../services/storage_service.dart';
 
@@ -9,7 +10,6 @@ class UserData {
   final String? phoneNumber;
   final String? heartsId;
   final String? planName;
-  final int? heartCoins;
   final String? avatarUrl;
   final String? screenName;
 
@@ -20,7 +20,6 @@ class UserData {
     this.phoneNumber,
     this.heartsId,
     this.planName,
-    this.heartCoins,
     this.avatarUrl,
     this.screenName,
   });
@@ -30,11 +29,9 @@ class UserData {
       id: json['_id'] ?? json['id'],
       name: json['name'],
       email: json['email'],
-      phoneNumber: json['phoneNumber'],
+      phoneNumber: json['phoneNumber']?.toString(),
       heartsId: json['heartsId']?.toString(),
       planName: json['planName'],
-      heartCoins: json['heartCoins'],
-      avatarUrl: json['avatarUrl'],
       screenName: json['screenName'],
     );
   }
@@ -57,52 +54,43 @@ class AuthProvider extends ChangeNotifier {
   UserData? get user => _user;
 
   AuthProvider() {
+    ApiClient.onUnauthorized = () {
+      if (_isAuthenticated) logout();
+    };
     _checkAuthStatus();
   }
 
   Future<void> _checkAuthStatus() async {
-    _isCheckingAuth = true;
-    notifyListeners();
-
     try {
       final token = await _storageService.getToken();
       if (token != null && token.isNotEmpty) {
         final response = await _authService.validateToken();
-        // Check if token is valid (status == 'success' && code == 'CH200')
-        // validateToken response: { code, status, screenName, message }
         if (response.success) {
-          _isAuthenticated = true;
-          // Extract screenName from validateToken response (at root level in data)
-          final screenName = response.data?.screenName;
-          if (screenName != null) {
-            _user = UserData(screenName: screenName);
-          }
-          // Fetch full user profile (which will also get screenName from getUser)
-          await _fetchUserProfile();
+          await _setSignedIn(response.data?.screenName);
         } else {
-          // Token is invalid, clear it
-          await _storageService.deleteToken();
-          _isAuthenticated = false;
-          _user = null;
+          await _storageService.clearAll();
         }
+      }
+    } on ApiException catch (e) {
+      if (e.isOffline || e.statusCode! >= 500) {
+        // No network or the server is restarting: the member stays signed in.
+        await _setSignedIn(await _storageService.getScreenName());
       } else {
-        _isAuthenticated = false;
-        _user = null;
+        await _storageService.clearAll();
       }
-    } catch (e) {
-      // Token validation failed, clear auth state
-      _isAuthenticated = false;
-      _user = null;
-      // Only delete token if it's clearly invalid (not network errors)
-      try {
-        await _storageService.deleteToken();
-      } catch (_) {
-        // Ignore errors when deleting token
-      }
+    } catch (_) {
+      // Storage cannot be read: show the login page
     } finally {
       _isCheckingAuth = false;
       notifyListeners();
     }
+    if (_isAuthenticated) refreshUser();
+  }
+
+  Future<void> _setSignedIn(String? screenName, {String? id}) async {
+    _isAuthenticated = true;
+    _user = UserData(id: id, screenName: screenName);
+    if (screenName != null) await _storageService.setScreenName(screenName);
   }
 
   Future<Map<String, dynamic>> login(
@@ -113,144 +101,71 @@ class AuthProvider extends ChangeNotifier {
 
     try {
       final response = await _authService.login(phoneNumber, password);
+      if (response.token == null) throw ApiException('Login failed');
 
-      if (response.token != null) {
-        await _storageService.setToken(response.token!);
-        if (response.userId != null) {
-          await _storageService.setUserId(response.userId!);
-        }
-        _isAuthenticated = true;
-
-        // Store screenName from login response (like webapp - screenName comes directly in login response)
-        // Don't fetch user profile yet - use screenName from login response for navigation
-        if (response.screenName != null) {
-          _user = UserData(
-            id: response.userId,
-            screenName: response.screenName,
-          );
-        }
-
-        _isLoading = false;
-        notifyListeners();
-        // Return success with screenName for immediate navigation
-        return {
-          'success': true,
-          'screenName': response.screenName,
-        };
-      } else {
-        _error = 'Login failed';
-        _isLoading = false;
-        notifyListeners();
-        return {'success': false};
+      await _storageService.setToken(response.token!);
+      if (response.userId != null) {
+        await _storageService.setUserId(response.userId!);
       }
+      await _setSignedIn(response.screenName, id: response.userId);
+      refreshUser();
+      return {'success': true, 'screenName': response.screenName};
     } catch (e) {
-      _error = e.toString().replaceAll('Exception: ', '');
-      _isLoading = false;
-      notifyListeners();
+      _error = e.toString();
       return {'success': false};
+    } finally {
+      _isLoading = false;
+      notifyListeners();
     }
   }
 
-  Future<bool> generateOtp(String phoneNumber, String countryCode) async {
-    _isLoading = true;
-    _error = null;
+  /// Creates the account of a member whose phone number was just verified, and signs them in.
+  /// [token] comes from verifying the OTP. Throws when the account cannot be created.
+  Future<void> signUp({
+    required String token,
+    required String? userId,
+    required String name,
+    required String email,
+    required String password,
+  }) async {
+    await _storageService.setToken(token);
+    final response = await _authService.signup(
+      name: name,
+      email: email,
+      password: password,
+      confirmPassword: password,
+    );
+    if (!response.success) {
+      await _storageService.deleteToken();
+      throw ApiException(response.message ?? 'Registration failed',
+          statusCode: 400);
+    }
+    if (userId != null) await _storageService.setUserId(userId);
+    await _setSignedIn('personaldetails', id: userId);
     notifyListeners();
-
-    try {
-      await _authService.generateOtp(phoneNumber, countryCode);
-      _isLoading = false;
-      notifyListeners();
-      return true;
-    } catch (e) {
-      _error = e.toString().replaceAll('Exception: ', '');
-      _isLoading = false;
-      notifyListeners();
-      return false;
-    }
   }
 
-  Future<bool> verifyOtp(String phoneNumber, String otp) async {
-    _isLoading = true;
-    _error = null;
-    notifyListeners();
-
+  /// Loads name, ID and plan of the signed-in member.
+  Future<void> refreshUser() async {
     try {
-      final response = await _authService.verifyOtp(phoneNumber, otp);
-
-      if (response.token != null) {
-        await _storageService.setToken(response.token!);
-        if (response.userId != null) {
-          await _storageService.setUserId(response.userId!);
-        }
-        _isAuthenticated = true;
-        _isLoading = false;
-        notifyListeners();
-        return true;
+      final response = await _authService.getUser();
+      final data = response['data'];
+      if (data is! Map<String, dynamic> || !_isAuthenticated) return;
+      _user = UserData.fromJson(data);
+      if (_user!.screenName != null) {
+        await _storageService.setScreenName(_user!.screenName!);
       }
-
-      _isLoading = false;
       notifyListeners();
-      return false;
-    } catch (e) {
-      _error = e.toString().replaceAll('Exception: ', '');
-      _isLoading = false;
-      notifyListeners();
-      return false;
-    }
-  }
-
-  Future<void> _fetchUserProfile() async {
-    try {
-      // First try to get screenName from getUser API (like webapp)
-      // Response structure: { code, status, message, data: { screenName, ... } }
-      try {
-        final userResponse = await _authService.getUser();
-        final userData = userResponse['data'] as Map<String, dynamic>?;
-        final screenName = userData?['screenName'] as String?;
-        if (screenName != null && _user != null) {
-          _user = UserData(
-            id: _user!.id,
-            name: _user!.name,
-            email: _user!.email,
-            phoneNumber: _user!.phoneNumber,
-            heartsId: _user!.heartsId,
-            planName: _user!.planName,
-            heartCoins: _user!.heartCoins,
-            avatarUrl: _user!.avatarUrl,
-            screenName: screenName,
-          );
-        } else if (screenName != null) {
-          _user = UserData(screenName: screenName);
-        }
-      } catch (e) {
-        // Silently fail, continue to get profile
-      }
-
-      // Then fetch full profile
-      final response = await _authService.getUserProfile();
-      if (response.success && response.data != null) {
-        _user = UserData(
-          id: response.data!.id,
-          name: response.data!.name,
-          email: response.data!.email,
-          phoneNumber: response.data!.phoneNumber,
-          heartsId: response.data!.heartsId,
-          planName: response.data!.planName,
-          heartCoins: response.data!.heartCoins,
-          avatarUrl: response.data!.avatarUrl,
-          screenName: _user?.screenName, // Preserve screenName
-        );
-      }
-    } catch (e) {
-      // Silently fail
+    } catch (_) {
+      // The pages work without it
     }
   }
 
   Future<void> logout() async {
-    // Clear all storage including profile data
-    await _storageService.clearAll();
     _isAuthenticated = false;
     _user = null;
+    // Clear all storage including profile data
+    await _storageService.clearAll();
     notifyListeners();
   }
 }

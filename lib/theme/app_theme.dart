@@ -4,6 +4,10 @@ import 'colors.dart';
 class AppTheme {
   static ThemeData get lightTheme {
     return ThemeData(
+      fontFamily: 'Figtree',
+      actionIconTheme: ActionIconThemeData(
+        backButtonIconBuilder: (context) => const Icon(Icons.arrow_back_ios_new, size: 20),
+      ),
       useMaterial3: true,
       brightness: Brightness.light,
       primaryColor: AppColors.primary,
@@ -118,6 +122,10 @@ class AppTheme {
 
   static ThemeData get darkTheme {
     return ThemeData(
+      fontFamily: 'Figtree',
+      actionIconTheme: ActionIconThemeData(
+        backButtonIconBuilder: (context) => const Icon(Icons.arrow_back_ios_new, size: 20),
+      ),
       useMaterial3: true,
       brightness: Brightness.dark,
       primaryColor: AppColors.primary,

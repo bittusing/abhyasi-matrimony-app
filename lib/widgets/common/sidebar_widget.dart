@@ -591,7 +591,7 @@ class _SidebarWidgetState extends State<SidebarWidget> {
           
           await authProvider.logout();
           if (context.mounted) {
-            context.go('/login');
+            context.go('/welcome');
           }
         },
         onCancel: () => Navigator.pop(context),

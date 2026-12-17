@@ -2,8 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import '../../providers/auth_provider.dart';
+import '../../services/api_client.dart';
 import '../../services/auth_service.dart';
+import '../../services/settings_service.dart';
+import '../../utils/password.dart';
 import '../../theme/colors.dart';
+import '../../theme/js.dart';
+import 'auth_ui.dart';
 
 class CountryCode {
   final String code;
@@ -91,7 +96,6 @@ class RegisterScreen extends StatefulWidget {
 }
 
 class _RegisterScreenState extends State<RegisterScreen> {
-  final _formKey = GlobalKey<FormState>();
   final _fullNameController = TextEditingController();
   final _emailController = TextEditingController();
   final _phoneController = TextEditingController();
@@ -99,12 +103,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _confirmPasswordController = TextEditingController();
   final _otpController = TextEditingController();
 
-  String _selectedCountryCode = ''; // Empty by default (like webapp)
+  String _selectedCountryCode = '+91';
   String _autoOtp = ''; // Auto-fill OTP for non-+91 country codes
   bool _showPassword = false;
   bool _showConfirmPassword = false;
   bool _agreeToTerms = false;
-  bool _showOtpDialog = false;
+  // Set once the phone number is verified
+  String? _verifiedPhone;
+  String? _verifiedToken;
+  String? _verifiedId;
   bool _isSubmitting = false;
   bool _isVerifying = false;
   final AuthService _authService = AuthService();
@@ -135,13 +142,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
       _showError('Please select a country code');
       return false;
     }
-    if (_phoneController.text.trim().isEmpty ||
-        _phoneController.text.replaceAll(RegExp(r'\D'), '').length < 10) {
+    final digits = _phoneController.text.replaceAll(RegExp(r'\D'), '').length;
+    if (_selectedCountryCode == '+91'
+        ? digits != 10
+        : digits < 5 || digits > 15) {
       _showError('Please enter a valid mobile number');
       return false;
     }
-    if (_passwordController.text.length < 6) {
-      _showError('Password must be at least 6 characters');
+    final passwordError = checkPassword(_passwordController.text);
+    if (passwordError != null) {
+      _showError(passwordError);
       return false;
     }
     if (_passwordController.text != _confirmPasswordController.text) {
@@ -179,10 +189,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     // Extract phone number (remove non-digits)
     final phoneNumber =
         _phoneController.text.trim().replaceAll(RegExp(r'\D'), '');
-    if (phoneNumber.length < 10) {
-      _showError('Please enter a valid mobile number');
-      return;
-    }
+    if (_verifiedPhone == phoneNumber) return _handleVerifyOtp();
 
     setState(() => _isSubmitting = true);
 
@@ -253,126 +260,31 @@ class _RegisterScreenState extends State<RegisterScreen> {
     setState(() => _isVerifying = true);
 
     try {
-      // Match webapp: verifyOtp (stores token automatically)
-      final verifyResponse =
-          await _authService.verifyOtp(phoneNumber, _otpController.text);
-
-      // Response structure: { status, token, message }
-      final status = verifyResponse.status ?? '';
-      final token = verifyResponse.token;
-
-      if ((status == 'success' || verifyResponse.success) &&
-          token != null &&
-          token.isNotEmpty &&
-          mounted) {
-        // Token is already stored by verifyOtp in AuthProvider
-        // But ensure it's stored in StorageService
-        final authProvider = Provider.of<AuthProvider>(context, listen: false);
-        await authProvider.verifyOtp(phoneNumber, _otpController.text);
-
-        _showSuccess('OTP verified successfully');
-
-        // Automatically call signup after OTP verification (like webapp)
-        try {
-          final signupResponse = await _authService.signup(
+      // A verified code works only once. If creating the account failed (for example because of the
+      // email address), the next try continues with the same verification.
+      if (_verifiedPhone != phoneNumber) {
+        final response =
+            await _authService.verifyOtp(phoneNumber, _otpController.text);
+        if (response.token == null) {
+          throw ApiException(response.message ?? 'OTP verification failed');
+        }
+        _verifiedPhone = phoneNumber;
+        _verifiedToken = response.token;
+        _verifiedId = response.userId;
+      }
+      if (!mounted) return;
+      await context.read<AuthProvider>().signUp(
+            token: _verifiedToken!,
+            userId: _verifiedId,
             name: _fullNameController.text.trim(),
             email: _emailController.text.trim(),
             password: _passwordController.text,
-            confirmPassword: _confirmPasswordController.text,
-            source: 'MOBILE',
           );
-
-          // Match webapp: check for success or CH200 code
-          if (signupResponse.success ||
-              signupResponse.message?.contains('success') == true ||
-              signupResponse.message?.contains('CH200') == true) {
-            // Immediately call getUser API to get screenName (like webapp)
-            try {
-              final userResponse = await _authService.getUser();
-              // Response structure: { code, status, message, data: { screenName, ... } }
-              final responseStatus = userResponse['status']?.toString() ?? '';
-              final userData = userResponse['data'] as Map<String, dynamic>?;
-              final screenName = userData?['screenName']
-                      ?.toString()
-                      .toLowerCase()
-                      .replaceAll(RegExp(r'\s+'), '') ??
-                  '';
-
-              if (responseStatus == 'success' && screenName.isNotEmpty) {
-                // Navigate based on screenName (like webapp)
-                final routeMap = {
-                  'personaldetails': '/personal-details',
-                  'careerdetails': '/career-details',
-                  'socialdetails': '/social-details',
-                  'srcmdetails': '/srcm-details',
-                  'familydetails': '/family-details',
-                  'partnerpreferences': '/partner-preference',
-                  'aboutyou': '/about-you',
-                  'underverification': '/verification-pending',
-                  'dashboard': '/',
-                };
-
-                final route = routeMap[screenName] ?? '/personal-details';
-                if (mounted) {
-                  context.go(route);
-                }
-              } else {
-                // Default to personal details if screenName not found
-                if (mounted) {
-                  context.go('/personal-details');
-                }
-              }
-            } catch (e) {
-              // If getUser fails, navigate to personal details
-              if (mounted) {
-                context.go('/personal-details');
-              }
-            }
-          } else {
-            // Extract error from signup response (check for err field like webapp)
-            final errorMsg = signupResponse.message ?? 'Registration failed';
-
-            // Show error message on same page (like webapp) - don't navigate
-            if (mounted) {
-              _showError(errorMsg);
-            }
-          }
-        } catch (e) {
-          // Extract error message (like webapp)
-          String errorMsg =
-              e.toString().replaceAll(RegExp(r'^Exception:\s*'), '');
-          errorMsg = errorMsg.replaceAll(RegExp(r'^API\s+\d+:\s*'), '').trim();
-          if (errorMsg.isEmpty ||
-              errorMsg == 'Bad Request' ||
-              errorMsg == 'Unknown error') {
-            errorMsg = 'Registration failed';
-          }
-
-          // Show error message on same page (like webapp) - don't navigate
-          if (mounted) {
-            _showError(errorMsg);
-          }
-        }
-      } else {
-        _showError(verifyResponse.message ?? 'OTP verification failed');
-      }
+      if (mounted) context.go('/personal-details');
     } catch (e) {
-      // Extract error message
-      String errorMsg = e.toString().replaceAll(RegExp(r'^Exception:\s*'), '');
-      errorMsg = errorMsg.replaceAll(RegExp(r'^API\s+\d+:\s*'), '').trim();
-      if (errorMsg.isEmpty ||
-          errorMsg == 'Bad Request' ||
-          errorMsg == 'Unknown error') {
-        errorMsg = 'OTP verification failed';
-      }
-      _showError(errorMsg);
+      _showError(e.toString());
     } finally {
-      if (mounted) {
-        setState(() {
-          _isVerifying = false;
-          _showOtpDialog = false;
-        });
-      }
+      if (mounted) setState(() => _isVerifying = false);
     }
   }
 
@@ -450,370 +362,266 @@ class _RegisterScreenState extends State<RegisterScreen> {
     );
   }
 
+  /// Step 0 mobile, 1 name and email, 2 password, 3 OTP.
+  int _step = 0;
+
+  bool _stepValid(int step, {bool report = false}) {
+    void err(String m) {
+      if (report) _showError(m);
+    }
+
+    if (step == 0) {
+      final digits = _phoneController.text.replaceAll(RegExp(r'\D'), '').length;
+      final ok = _selectedCountryCode == '+91' ? digits == 10 : digits >= 5 && digits <= 15;
+      if (!ok) err('Please enter a valid mobile number');
+      return ok;
+    }
+    if (step == 1) {
+      if (_fullNameController.text.trim().isEmpty) {
+        err('Please enter your full name');
+        return false;
+      }
+      if (_emailController.text.trim().isEmpty || !_emailController.text.contains('@')) {
+        err('Please enter a valid email');
+        return false;
+      }
+      return true;
+    }
+    if (step == 2) {
+      final pe = checkPassword(_passwordController.text);
+      if (pe != null) {
+        err(pe);
+        return false;
+      }
+      if (_passwordController.text != _confirmPasswordController.text) {
+        err('Passwords do not match');
+        return false;
+      }
+      if (!_agreeToTerms) {
+        err('Please agree to terms and conditions');
+        return false;
+      }
+      return true;
+    }
+    return _otpController.text.trim().length == 6;
+  }
+
+  /// The button turns on once the page is filled in; the checks run when it is pressed.
+  bool _filled() {
+    switch (_step) {
+      case 0:
+        return _phoneController.text.replaceAll(RegExp(r'\D'), '').length >= 5;
+      case 1:
+        return _fullNameController.text.trim().isNotEmpty && _emailController.text.trim().isNotEmpty;
+      case 2:
+        return _passwordController.text.isNotEmpty && _confirmPasswordController.text.isNotEmpty;
+      default:
+        return _otpController.text.trim().length == 6;
+    }
+  }
+
+  void _next() {
+    if (!_stepValid(_step, report: true)) return;
+    if (_step < 2) {
+      setState(() => _step++);
+    } else if (_step == 2) {
+      _handleRegister();
+    } else {
+      _handleVerifyOtp();
+    }
+  }
+
+  void _back() {
+    if (_step == 0) {
+      context.canPop() ? context.pop() : context.go('/welcome');
+    } else {
+      setState(() => _step--);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    void refresh(_) => setState(() {});
+    final busy = _isSubmitting || _isVerifying;
+    final pages = <Widget>[];
+    late String heading;
+    String? subtitle;
+    String button = 'Continue';
 
-    return Scaffold(
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16.0),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Header Link
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: Text.rich(
-                    TextSpan(
-                      text: 'Already have an account? ',
-                      style: theme.textTheme.bodyMedium,
-                      children: [
-                        WidgetSpan(
-                          child: GestureDetector(
-                            onTap: () => context.pop(),
-                            child: const Text(
-                              'Log in',
-                              style: TextStyle(
-                                color: AppColors.primary,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 32),
-                // Title
-                Text(
-                  'Sign Up',
-                  style: theme.textTheme.displaySmall?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Fill in your basic details.',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurface.withOpacity(0.7),
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 32),
-                // Full Name
-                _buildLabel('Full Name'),
-                const SizedBox(height: 8),
-                _buildTextField(
-                  controller: _fullNameController,
-                  hintText: 'Enter full name',
-                  keyboardType: TextInputType.name,
-                  textCapitalization: TextCapitalization.words,
-                ),
-                const SizedBox(height: 16),
-                // Email
-                _buildLabel('Email'),
-                const SizedBox(height: 8),
-                _buildTextField(
-                  controller: _emailController,
-                  hintText: 'Enter email',
-                  keyboardType: TextInputType.emailAddress,
-                ),
-                const SizedBox(height: 16),
-                // Mobile Number
-                _buildLabel('Mobile Number', isRequired: true),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    GestureDetector(
-                      onTap: _showCountryCodePicker,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 14,
-                        ),
-                        decoration: BoxDecoration(
-                          border: Border.all(color: theme.dividerColor),
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        child: Row(
-                          children: [
-                            Text(
-                              _selectedCountryCode.isEmpty
-                                  ? 'Select Country Code'
-                                  : _selectedCountryCode,
-                              style: TextStyle(
-                                color: _selectedCountryCode.isEmpty
-                                    ? theme.hintColor
-                                    : theme.textTheme.bodyLarge?.color,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            const Icon(Icons.keyboard_arrow_down, size: 16),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _buildTextField(
-                        controller: _phoneController,
-                        hintText: '90000 00000',
-                        keyboardType: TextInputType.phone,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                // Password
-                _buildLabel('Password'),
-                const SizedBox(height: 8),
-                _buildTextField(
-                  controller: _passwordController,
-                  hintText: 'Enter password',
-                  obscureText: !_showPassword,
-                  suffixIcon: IconButton(
-                    icon: Icon(
-                      _showPassword ? Icons.visibility_off : Icons.visibility,
-                    ),
-                    onPressed: () =>
-                        setState(() => _showPassword = !_showPassword),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                // Confirm Password
-                _buildLabel('Confirm Password'),
-                const SizedBox(height: 8),
-                _buildTextField(
-                  controller: _confirmPasswordController,
-                  hintText: 'Confirm your password',
-                  obscureText: !_showConfirmPassword,
-                  suffixIcon: IconButton(
-                    icon: Icon(
-                      _showConfirmPassword
-                          ? Icons.visibility_off
-                          : Icons.visibility,
-                    ),
-                    onPressed: () => setState(
-                        () => _showConfirmPassword = !_showConfirmPassword),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                // Terms Checkbox
-                Row(
-                  children: [
-                    GestureDetector(
-                      onTap: () =>
-                          setState(() => _agreeToTerms = !_agreeToTerms),
-                      child: Container(
-                        width: 20,
-                        height: 20,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(4),
-                          border: Border.all(
-                            color: _agreeToTerms
-                                ? AppColors.primary
-                                : theme.dividerColor,
-                            width: 2,
-                          ),
-                          color: _agreeToTerms
-                              ? AppColors.primary
-                              : Colors.transparent,
-                        ),
-                        child: _agreeToTerms
-                            ? const Icon(Icons.check,
-                                size: 16, color: Colors.white)
-                            : null,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        'I agree to terms and conditions',
-                        style: theme.textTheme.bodyMedium,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 24),
-                // Register Button
-                Container(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(999),
-                    gradient: const LinearGradient(
-                      colors: AppColors.gradientColors,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: AppColors.primary.withOpacity(0.3),
-                        blurRadius: 8,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
-                  ),
-                  child: ElevatedButton(
-                    onPressed: _isSubmitting ? null : _handleRegister,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.transparent,
-                      shadowColor: Colors.transparent,
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                    ),
-                    child: _isSubmitting
-                        ? const SizedBox(
-                            height: 20,
-                            width: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              valueColor:
-                                  AlwaysStoppedAnimation<Color>(Colors.white),
-                            ),
-                          )
-                        : const Text(
-                            'Register now',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  void _showAlertDialog() {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Assistance'),
-        content: const Text(
-            'For any assistance, please WhatsApp/Call: +91 9450312512'),
-        actions: [
-          TextButton(
-            onPressed: () {
-              Navigator.of(context).pop();
-              _handleAlertConfirm();
-            },
-            child: const Text('OK'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _displayOtpDialog() {
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) => AlertDialog(
-        title: const Text('Enter OTP'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: _otpController,
-              keyboardType: TextInputType.number,
-              maxLength: 6,
-              textAlign: TextAlign.center,
-              decoration: const InputDecoration(
-                hintText: 'Enter 6-digit OTP',
-                counterText: '',
+    switch (_step) {
+      case 0:
+        heading = "What's your mobile number?";
+        subtitle = 'We verify phone numbers to keep our platform secure and ensure genuine connections';
+        pages.addAll([
+          Row(children: [
+            CountryBox(_selectedCountryCode, onTap: _showCountryCodePicker),
+            const SizedBox(width: 10),
+            Expanded(
+              child: AuthField(
+                controller: _phoneController,
+                keyboardType: TextInputType.phone,
+                autofocus: true,
+                onChanged: refresh,
+                onSubmitted: (_) => _next(),
               ),
             ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              Navigator.of(context).pop();
-              setState(() {
-                _showOtpDialog = false;
-                _otpController.clear();
-              });
-            },
-            child: const Text('Cancel'),
+          ]),
+          const SizedBox(height: 18),
+          const Text("We'll send you a 6 digit OTP", style: TextStyle(fontSize: 15.5, color: Js.text)),
+        ]);
+        break;
+      case 1:
+        heading = 'Tell us about yourself';
+        subtitle = 'Your name is shown on your profile. Your email stays private.';
+        pages.addAll([
+          AuthField(
+            controller: _fullNameController,
+            label: 'Full name',
+            hint: 'Full name',
+            capitalization: TextCapitalization.words,
+            autofocus: true,
+            onChanged: refresh,
           ),
-          ElevatedButton(
-            onPressed: _isVerifying
-                ? null
-                : () async {
-                    await _handleVerifyOtp();
-                    if (mounted) {
-                      Navigator.of(context).pop();
-                    }
-                  },
-            child: _isVerifying
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Text('Verify'),
+          const SizedBox(height: 18),
+          AuthField(
+            controller: _emailController,
+            label: 'Email ID',
+            hint: 'Email ID',
+            keyboardType: TextInputType.emailAddress,
+            onChanged: refresh,
+            onSubmitted: (_) => _next(),
           ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildLabel(String text, {bool isRequired = false}) {
-    return Text.rich(
-      TextSpan(
-        text: text,
-        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              fontWeight: FontWeight.w500,
-            ),
-        children: isRequired
-            ? [
-                const TextSpan(
-                  text: ' *',
-                  style: TextStyle(color: AppColors.primary),
+        ]);
+        break;
+      case 2:
+        heading = 'Create a password';
+        subtitle = 'You will log in with your mobile number and this password';
+        button = 'Get OTP';
+        pages.addAll([
+          AuthField(
+            controller: _passwordController,
+            label: 'Password',
+            hint: 'Password',
+            obscure: !_showPassword,
+            onChanged: refresh,
+            suffix: EyeButton(!_showPassword, () => setState(() => _showPassword = !_showPassword)),
+          ),
+          const SizedBox(height: 8),
+          const Text('At least 8 characters, with a letter and a number', style: Js.small),
+          const SizedBox(height: 18),
+          AuthField(
+            controller: _confirmPasswordController,
+            label: 'Confirm password',
+            hint: 'Confirm password',
+            obscure: !_showConfirmPassword,
+            onChanged: refresh,
+            suffix: EyeButton(
+                !_showConfirmPassword, () => setState(() => _showConfirmPassword = !_showConfirmPassword)),
+          ),
+          const SizedBox(height: 18),
+          InkWell(
+            onTap: () => setState(() => _agreeToTerms = !_agreeToTerms),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Checkbox(
+                value: _agreeToTerms,
+                activeColor: Js.red,
+                visualDensity: VisualDensity.compact,
+                onChanged: (v) => setState(() => _agreeToTerms = v ?? false),
+              ),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Text.rich(TextSpan(style: const TextStyle(fontSize: 14.5, color: Js.text), children: [
+                    const TextSpan(text: 'I agree to the '),
+                    WidgetSpan(
+                        child: GestureDetector(
+                            onTap: () => context.push('/terms'),
+                            child: const Text('Terms & Conditions', style: TextStyle(fontSize: 14.5, color: Js.red, fontWeight: FontWeight.w600)))),
+                    const TextSpan(text: ' and '),
+                    WidgetSpan(
+                        child: GestureDetector(
+                            onTap: () => context.push('/privacy'),
+                            child: const Text('Privacy Policy', style: TextStyle(fontSize: 14.5, color: Js.red, fontWeight: FontWeight.w600)))),
+                  ])),
                 ),
-              ]
+              ),
+            ]),
+          ),
+        ]);
+        break;
+      default:
+        heading = 'Enter the OTP';
+        subtitle = 'Sent to $_selectedCountryCode ${_phoneController.text.trim()}';
+        button = 'Verify & Continue';
+        pages.addAll([
+          AuthField(
+            controller: _otpController,
+            hint: '••••••',
+            keyboardType: TextInputType.number,
+            maxLength: 6,
+            autofocus: true,
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 26, letterSpacing: 14, fontWeight: FontWeight.w700, color: Js.ink),
+            onChanged: refresh,
+            onSubmitted: (_) => _next(),
+          ),
+          const SizedBox(height: 18),
+          Row(children: [
+            GestureDetector(
+              onTap: busy ? null : () => setState(() => _step = 0),
+              child: const Text('Change number', style: Js.link),
+            ),
+            const Spacer(),
+            GestureDetector(
+              onTap: busy ? null : _handleRegister,
+              child: const Text('Resend OTP', style: Js.link),
+            ),
+          ]),
+          const SizedBox(height: 28),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(color: Js.greyBg, borderRadius: BorderRadius.circular(12)),
+            child: Row(children: [
+              const Icon(Icons.support_agent, color: Js.muted),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text('Need help? WhatsApp or call ${SettingsService.settings.value.supportPhone}',
+                    style: const TextStyle(fontSize: 14, color: Js.text)),
+              ),
+            ]),
+          ),
+        ]);
+    }
+
+    return PopScope(
+      canPop: _step == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _back();
+      },
+      child: AuthPage(
+        heading: heading,
+        subtitle: subtitle,
+        progress: StepBar(_step + 1, 4),
+        onBack: _back,
+        buttonLabel: button,
+        busy: busy,
+        onButton: _filled() ? _next : null,
+        footer: _step == 0
+            ? Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                const Text('Already have an account? ', style: TextStyle(fontSize: 15, color: Js.text)),
+                GestureDetector(
+                  onTap: () => context.pushReplacement('/login'),
+                  child: const Text('Login', style: TextStyle(fontSize: 15, color: Js.red, fontWeight: FontWeight.w700)),
+                ),
+              ])
             : null,
+        children: pages,
       ),
     );
   }
 
-  Widget _buildTextField({
-    required TextEditingController controller,
-    required String hintText,
-    TextInputType? keyboardType,
-    TextCapitalization textCapitalization = TextCapitalization.none,
-    bool obscureText = false,
-    Widget? suffixIcon,
-  }) {
-    final theme = Theme.of(context);
-    return TextFormField(
-      controller: controller,
-      keyboardType: keyboardType,
-      textCapitalization: textCapitalization,
-      obscureText: obscureText,
-      decoration: InputDecoration(
-        hintText: hintText,
-        filled: true,
-        fillColor: theme.cardColor,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide(color: theme.dividerColor),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide(color: theme.dividerColor),
-        ),
-        suffixIcon: suffixIcon,
-      ),
-    );
-  }
+  /// After the OTP is sent the OTP page opens (the website shows the same help number first).
+  void _showAlertDialog() => _handleAlertConfirm();
+
+  void _displayOtpDialog() => setState(() => _step = 3);
 }

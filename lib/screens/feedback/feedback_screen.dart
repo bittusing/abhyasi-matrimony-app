@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../theme/colors.dart';
 import '../../services/api_client.dart';
+import '../../member/widgets/js_form.dart';
+import '../../theme/js.dart';
 
 class FeedbackScreen extends StatefulWidget {
   const FeedbackScreen({super.key});
@@ -85,125 +87,60 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Scaffold(
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.black),
-          onPressed: () {
-            if (Navigator.canPop(context)) {
-              context.pop();
-            } else {
-              context.go('/');
-            }
-          },
+    return JsEditFrame(
+      title: 'Feedback',
+      saveLabel: 'SUBMIT',
+      onSave: _submitFeedback,
+      saving: _isSubmitting,
+      onBack: () {
+        if (Navigator.canPop(context)) {
+          context.pop();
+        } else {
+          context.go('/');
+        }
+      },
+      children: [
+        const Text('How was your experience?', style: Js.h2),
+        const SizedBox(height: 6),
+        const Text('We would love to hear your feedback to improve our service.', style: Js.body),
+        const SizedBox(height: 28),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: List.generate(5, (index) {
+            final on = index < _rating;
+            return InkResponse(
+              onTap: () => setState(() => _rating = index + 1),
+              radius: 26,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                child: Icon(
+                  on ? Icons.star_rounded : Icons.star_outline_rounded,
+                  size: 44,
+                  color: on ? Js.red : Js.chipLine,
+                ),
+              ),
+            );
+          }),
         ),
-        title: const Text(
-          'Feedback',
-          style: TextStyle(
-            color: Colors.black,
-            fontSize: 18,
-            fontWeight: FontWeight.w600,
+        const SizedBox(height: 6),
+        Center(
+          child: Text(
+            _getRatingText(),
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+              color: _rating == 0 ? Js.muted : Js.red,
+            ),
           ),
         ),
-        centerTitle: true,
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: theme.cardColor,
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: theme.dividerColor),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'How was your experience?',
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'We would love to hear your feedback to improve our service.',
-                    style: theme.textTheme.bodyMedium,
-                  ),
-                  const SizedBox(height: 24),
-                  // Rating Stars
-                  Center(
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: List.generate(5, (index) {
-                        return GestureDetector(
-                          onTap: () => setState(() => _rating = index + 1),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 8),
-                            child: Icon(
-                              index < _rating ? Icons.star : Icons.star_border,
-                              size: 40,
-                              color:
-                                  index < _rating ? Colors.amber : Colors.grey,
-                            ),
-                          ),
-                        );
-                      }),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Center(
-                    child: Text(
-                      _getRatingText(),
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: AppColors.primary,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                  // Feedback Text
-                  TextFormField(
-                    controller: _feedbackController,
-                    maxLines: 5,
-                    decoration: const InputDecoration(
-                      labelText: 'Your Feedback',
-                      hintText:
-                          'Tell us what you liked or what we can improve...',
-                      alignLabelWithHint: true,
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                  // Submit Button
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton(
-                      onPressed: _isSubmitting ? null : _submitFeedback,
-                      child: _isSubmitting
-                          ? const SizedBox(
-                              height: 20,
-                              width: 20,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                valueColor:
-                                    AlwaysStoppedAnimation<Color>(Colors.white),
-                              ),
-                            )
-                          : const Text('Submit Feedback'),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
+        const SizedBox(height: 30),
+        JsTextField(
+          controller: _feedbackController,
+          label: 'Your Feedback',
+          hint: 'Tell us what you liked or what we can improve...',
+          maxLines: 5,
         ),
-      ),
+      ],
     );
   }
 

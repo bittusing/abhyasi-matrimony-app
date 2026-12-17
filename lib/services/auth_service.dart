@@ -55,17 +55,6 @@ class AuthService {
     final response = await _apiClient.get<Map<String, dynamic>>(
       '/auth/validateToken',
     );
-    // validateToken response structure: { code, status, screenName, message }
-    // screenName is at root level, not in data field
-    ValidateTokenResponse? fromJson(data) {
-      // The response itself contains screenName at root level
-      // So we parse the entire response, not just data field
-      if (response != null && response is Map<String, dynamic>) {
-        return ValidateTokenResponse.fromJson(response);
-      }
-      return null;
-    }
-
     // Create ApiResponse manually since screenName is at root, not in data
     final status = response['status']?.toString() ?? '';
     final success = status == 'success' || response['code'] == 'CH200';
@@ -185,9 +174,12 @@ class AuthService {
   }
 
   // Match webapp: POST /auth/updateForgottenPassword
-  Future<ApiResponse> updateForgottenPassword(String password) async {
+  // resetToken comes from verifyForgottenOtp and can only change the password
+  Future<ApiResponse> updateForgottenPassword(
+      String password, String resetToken) async {
     final response = await _apiClient.post<Map<String, dynamic>>(
       '/auth/updateForgottenPassword',
+      token: resetToken,
       body: {
         'password': password,
       },

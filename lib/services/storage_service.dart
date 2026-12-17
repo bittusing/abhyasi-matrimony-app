@@ -1,11 +1,13 @@
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'dart:convert';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class StorageService {
   static const String _tokenKey = 'abhyasi-token';
   static const String _userIdKey = 'abhyasi-userId';
   static const String _profileNameKey = 'abhyasi-profileName';
   static const String _profileImageUrlKey = 'abhyasi-profileImageUrl';
+  static const String _screenNameKey = 'abhyasi-screenName';
   static const String _dashboardCacheKey = 'abhyasi-dashboardCache';
 
   final FlutterSecureStorage _storage = const FlutterSecureStorage(
@@ -17,17 +19,40 @@ class StorageService {
     ),
   );
 
+  // Every request needs the token, and reading secure storage is slow, so it is kept in memory.
+  static String? _token;
+  static bool _tokenLoaded = false;
+
   Future<String?> getToken() async {
-    return await _storage.read(key: _tokenKey);
+    if (!_tokenLoaded) {
+      try {
+        _token = await _storage.read(key: _tokenKey);
+      } catch (_) {
+        // After restoring a phone backup the old key can be unreadable: start with a fresh login
+        await _storage.deleteAll();
+      }
+      _tokenLoaded = true;
+    }
+    return _token;
   }
 
   Future<void> setToken(String token) async {
+    _token = token;
+    _tokenLoaded = true;
     await _storage.write(key: _tokenKey, value: token);
   }
 
   Future<void> deleteToken() async {
+    _token = null;
+    _tokenLoaded = true;
     await _storage.delete(key: _tokenKey);
   }
+
+  // The registration step the member has reached, or "dashboard"
+  Future<String?> getScreenName() => _storage.read(key: _screenNameKey);
+
+  Future<void> setScreenName(String screenName) =>
+      _storage.write(key: _screenNameKey, value: screenName);
 
   Future<String?> getUserId() async {
     return await _storage.read(key: _userIdKey);
@@ -67,30 +92,27 @@ class StorageService {
     await _storage.delete(key: _profileImageUrlKey);
   }
 
-  // Dashboard cache storage
+  // Dashboard cache storage. Too big for secure storage.
   Future<Map<String, dynamic>?> getDashboardCache() async {
     try {
-      final cacheJson = await _storage.read(key: _dashboardCacheKey);
+      final cacheJson =
+          (await SharedPreferences.getInstance()).getString(_dashboardCacheKey);
       if (cacheJson != null) {
         return json.decode(cacheJson) as Map<String, dynamic>;
       }
-    } catch (e) {
-      print('Error reading dashboard cache: $e');
+    } catch (_) {
+      // An unreadable cache is the same as no cache
     }
     return null;
   }
 
   Future<void> setDashboardCache(Map<String, dynamic> data) async {
-    try {
-      final cacheJson = json.encode(data);
-      await _storage.write(key: _dashboardCacheKey, value: cacheJson);
-    } catch (e) {
-      print('Error saving dashboard cache: $e');
-    }
+    await (await SharedPreferences.getInstance())
+        .setString(_dashboardCacheKey, json.encode(data));
   }
 
   Future<void> deleteDashboardCache() async {
-    await _storage.delete(key: _dashboardCacheKey);
+    await (await SharedPreferences.getInstance()).remove(_dashboardCacheKey);
   }
 
   // Clear profile data
@@ -101,6 +123,9 @@ class StorageService {
   }
 
   Future<void> clearAll() async {
+    _token = null;
+    _tokenLoaded = true;
+    await deleteDashboardCache();
     await _storage.deleteAll();
   }
 }

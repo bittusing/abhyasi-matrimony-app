@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
-import '../../widgets/common/header_widget.dart';
-import '../../widgets/common/sidebar_widget.dart';
-import '../../widgets/common/bottom_navigation_widget.dart';
+import '../../member/widgets/js_form.dart';
+import '../../theme/js.dart';
 
 class PrivacyPolicyScreen extends StatelessWidget {
   const PrivacyPolicyScreen({super.key});
@@ -12,75 +11,29 @@ class PrivacyPolicyScreen extends StatelessWidget {
     final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: const HeaderWidget(),
-      drawer: const SidebarWidget(),
+      backgroundColor: Colors.white,
+      appBar: const JsAppBar(title: 'Privacy Policy'),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Header
-            Container(
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: theme.cardColor,
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: theme.dividerColor),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.05),
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Privacy Policy',
-                    style: theme.textTheme.headlineMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: theme.textTheme.titleLarge?.color,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Your privacy matters to us. This policy explains what we collect, how we use it, and the controls you have while using Abhyasi Matrimony.',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.textTheme.bodySmall?.color,
-                    ),
-                  ),
-                ],
-              ),
+            // Intro
+            const Text(
+              'Your privacy matters to us. This policy explains what we collect, how we use it, and the controls you have while using Abhyasi Matrimony.',
+              style: _intro,
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 24),
 
             // What information does Abhyasi Matrimony collect?
-            Container(
-              margin: const EdgeInsets.only(bottom: 16),
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: theme.cardColor,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: theme.dividerColor),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.05),
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: Column(
+            Padding(
+        padding: const EdgeInsets.only(bottom: 26),
+        child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
+                  const Text(
                     'What information does Abhyasi Matrimony collect?',
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: theme.textTheme.titleLarge?.color,
-                    ),
+                    style: _heading,
                   ),
                   const SizedBox(height: 16),
                   _buildInfoItem(
@@ -129,30 +82,14 @@ class PrivacyPolicyScreen extends StatelessWidget {
             ),
 
             // Information not directly submitted by you
-            Container(
-              margin: const EdgeInsets.only(bottom: 16),
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: theme.cardColor,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: theme.dividerColor),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.05),
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: Column(
+            Padding(
+        padding: const EdgeInsets.only(bottom: 26),
+        child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
+                  const Text(
                     'Information not directly submitted by you',
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: theme.textTheme.titleLarge?.color,
-                    ),
+                    style: _heading,
                   ),
                   const SizedBox(height: 16),
                   _buildInfoItem(
@@ -176,12 +113,9 @@ class PrivacyPolicyScreen extends StatelessWidget {
                         'Required solely to authenticate transactions via OTP issued by payment gateways.',
                   ),
                   const SizedBox(height: 12),
-                  Text(
+                  const Text(
                     'In addition, we may receive supporting details about you from external sources to comply with security, compliance, and fraud-prevention requirements.',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      height: 1.6,
-                      color: theme.textTheme.bodySmall?.color,
-                    ),
+                    style: _body,
                   ),
                 ],
               ),
@@ -202,30 +136,14 @@ class PrivacyPolicyScreen extends StatelessWidget {
             ),
 
             // With whom we share your information
-            Container(
-              margin: const EdgeInsets.only(bottom: 16),
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: theme.cardColor,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: theme.dividerColor),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.05),
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: Column(
+            Padding(
+        padding: const EdgeInsets.only(bottom: 26),
+        child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
+                  const Text(
                     'With whom we share your information',
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: theme.textTheme.titleLarge?.color,
-                    ),
+                    style: _heading,
                   ),
                   const SizedBox(height: 16),
                   _buildInfoItem(
@@ -249,50 +167,28 @@ class PrivacyPolicyScreen extends StatelessWidget {
                         'Personal data may be disclosed to comply with applicable laws, court orders, or to protect the rights and safety of our members and platform.',
                   ),
                   const SizedBox(height: 12),
-                  Text(
+                  const Text(
                     'We do not sell or trade your personal data. Sharing occurs only as described above or when you are expressly informed and provide consent.',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      height: 1.6,
-                      color: theme.textTheme.bodySmall?.color,
-                    ),
+                    style: _body,
                   ),
                 ],
               ),
             ),
 
             // How to access or control your information
-            Container(
-              margin: const EdgeInsets.only(bottom: 16),
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: theme.cardColor,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: theme.dividerColor),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.05),
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: Column(
+            Padding(
+        padding: const EdgeInsets.only(bottom: 26),
+        child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
+                  const Text(
                     'How to access or control your information',
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: theme.textTheme.titleLarge?.color,
-                    ),
+                    style: _heading,
                   ),
                   const SizedBox(height: 16),
-                  Text(
+                  const Text(
                     'Manage your information directly from your account dashboard. EU members and other applicable jurisdictions may exercise the following rights:',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      height: 1.6,
-                      color: theme.textTheme.bodySmall?.color,
-                    ),
+                    style: _body,
                   ),
                   const SizedBox(height: 16),
                   _buildInfoItem(
@@ -323,42 +219,23 @@ class PrivacyPolicyScreen extends StatelessWidget {
                         'You may withdraw consent at any time. Doing so deletes your profile and limits our ability to provide further services.',
                   ),
                   const SizedBox(height: 12),
-                  Text(
+                  const Text(
                     'To protect all members, we may request proof of identity before honoring privacy requests.',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      height: 1.6,
-                      color: theme.textTheme.bodySmall?.color,
-                    ),
+                    style: _body,
                   ),
                 ],
               ),
             ),
 
             // How we secure your information
-            Container(
-              margin: const EdgeInsets.only(bottom: 16),
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: theme.cardColor,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: theme.dividerColor),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.05),
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: Column(
+            Padding(
+        padding: const EdgeInsets.only(bottom: 26),
+        child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
+                  const Text(
                     'How we secure your information',
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: theme.textTheme.titleLarge?.color,
-                    ),
+                    style: _heading,
                   ),
                   const SizedBox(height: 16),
                   _buildBulletList(
@@ -379,23 +256,20 @@ class PrivacyPolicyScreen extends StatelessWidget {
                       }
                     },
                     child: RichText(
-                      text: TextSpan(
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          height: 1.6,
-                          color: theme.textTheme.bodySmall?.color,
-                        ),
+                      text: const TextSpan(
+                        style: _body,
                         children: [
-                          const TextSpan(
+                          TextSpan(
                               text:
                                   'Have questions about security? Reach us at '),
                           TextSpan(
                             text: 'connectinghearts.helpdesk@gmail.com',
                             style: TextStyle(
-                              color: theme.colorScheme.primary,
+                              color: Js.red,
                               decoration: TextDecoration.underline,
                             ),
                           ),
-                          const TextSpan(text: '.'),
+                          TextSpan(text: '.'),
                         ],
                       ),
                     ),
@@ -418,7 +292,6 @@ class PrivacyPolicyScreen extends StatelessWidget {
           ],
         ),
       ),
-      bottomNavigationBar: const BottomNavigationWidget(),
     );
   }
 
@@ -427,40 +300,21 @@ class PrivacyPolicyScreen extends StatelessWidget {
     required String title,
     required List<String> paragraphs,
   }) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: theme.cardColor,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: theme.dividerColor),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
+    return Padding(
+        padding: const EdgeInsets.only(bottom: 26),
+        child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             title,
-            style: theme.textTheme.titleLarge?.copyWith(
-              fontWeight: FontWeight.w600,
-              color: theme.textTheme.titleLarge?.color,
-            ),
+            style: _heading,
           ),
           const SizedBox(height: 16),
           ...paragraphs.map((paragraph) => Padding(
                 padding: const EdgeInsets.only(bottom: 12),
                 child: Text(
                   paragraph,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    height: 1.6,
-                    color: theme.textTheme.bodySmall?.color,
-                  ),
+                  style: _body,
                 ),
               )),
         ],
@@ -473,30 +327,14 @@ class PrivacyPolicyScreen extends StatelessWidget {
     required String title,
     required List<String> bullets,
   }) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: theme.cardColor,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: theme.dividerColor),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
+    return Padding(
+        padding: const EdgeInsets.only(bottom: 26),
+        child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             title,
-            style: theme.textTheme.titleLarge?.copyWith(
-              fontWeight: FontWeight.w600,
-              color: theme.textTheme.titleLarge?.color,
-            ),
+            style: _heading,
           ),
           const SizedBox(height: 16),
           _buildBulletList(theme, bullets: bullets),
@@ -514,20 +352,14 @@ class PrivacyPolicyScreen extends StatelessWidget {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
+                    const Text(
                       '• ',
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: theme.textTheme.bodySmall?.color,
-                      ),
+                      style: _bullet,
                     ),
                     Expanded(
                       child: Text(
                         bullet,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          height: 1.6,
-                          color: theme.textTheme.bodySmall?.color,
-                        ),
+                        style: _body,
                       ),
                     ),
                   ],
@@ -548,21 +380,21 @@ class PrivacyPolicyScreen extends StatelessWidget {
         if (title != null) ...[
           Text(
             title,
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w600,
-              color: theme.textTheme.titleLarge?.color,
-            ),
+            style: _subheading,
           ),
           const SizedBox(height: 4),
         ],
         Text(
           description,
-          style: theme.textTheme.bodyMedium?.copyWith(
-            height: 1.6,
-            color: theme.textTheme.bodySmall?.color,
-          ),
+          style: _body,
         ),
       ],
     );
   }
+
+  static const _heading = TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Js.ink, height: 1.3);
+  static const _subheading = TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Js.ink, height: 1.35);
+  static const _body = TextStyle(fontSize: 15.5, height: 1.5, color: Js.text);
+  static const _bullet = TextStyle(fontSize: 15.5, height: 1.5, fontWeight: FontWeight.w700, color: Js.text);
+  static const _intro = TextStyle(fontSize: 15.5, height: 1.5, color: Js.muted);
 }

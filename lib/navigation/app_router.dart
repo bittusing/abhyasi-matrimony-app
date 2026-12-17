@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../screens/auth/login_screen.dart';
 import '../screens/auth/register_screen.dart';
+import '../screens/auth/welcome_screen.dart';
+import '../member/preferences/partner_prefs_screen.dart';
 import '../screens/auth/forgot_password_screen.dart';
 import '../screens/onboarding/verification_pending_screen.dart';
 import '../screens/onboarding/personal_details_screen.dart';
@@ -10,7 +12,6 @@ import '../screens/onboarding/social_details_screen.dart';
 import '../screens/onboarding/srcm_details_screen.dart';
 import '../screens/onboarding/family_details_screen.dart';
 import '../screens/onboarding/partner_preference_screen.dart';
-import '../screens/settings/partner_preference_screen.dart' as settings;
 import '../screens/edit_profile/edit_profile_basic_page.dart';
 import '../screens/edit_profile/edit_about_page.dart';
 import '../screens/edit_profile/edit_education_page.dart';
@@ -20,13 +21,6 @@ import '../screens/edit_profile/edit_contact_page.dart';
 import '../screens/edit_profile/edit_horoscope_page.dart';
 import '../screens/edit_profile/edit_lifestyle_page.dart';
 import '../screens/onboarding/about_you_screen.dart';
-import '../screens/dashboard/dashboard_screen.dart';
-import '../screens/search/search_screen.dart';
-import '../screens/search/search_results_screen.dart';
-import '../screens/profiles/profiles_screen.dart';
-import '../screens/membership/membership_screen.dart';
-import '../screens/daily_picks/daily_picks_screen.dart';
-import '../screens/profile_visitors/profile_visitors_screen.dart';
 import '../screens/interests/interests_received_screen.dart';
 import '../screens/interests/interests_sent_screen.dart';
 import '../screens/profile_actions/shortlisted_profiles_screen.dart';
@@ -35,12 +29,11 @@ import '../screens/profile_actions/ignored_profiles_screen.dart';
 import '../screens/settings/change_password_screen.dart';
 import '../screens/settings/help_center_screen.dart';
 import '../screens/settings/delete_profile_screen.dart';
-import '../screens/profile_detail/profile_detail_screen.dart';
 import '../screens/my_profile/my_profile_screen.dart';
 import '../screens/profile_lists/profile_list_screen.dart';
-import '../screens/profile_lists/interest_received_list_screen.dart';
+import '../screens/profile_lists/profile_list_type.dart';
 import '../screens/acceptance/acceptance_screen.dart';
-import '../screens/notifications/notifications_screen.dart';
+import '../member/notifications/whats_new_screen.dart';
 import '../screens/notifications/unlocked_profiles_screen.dart';
 import '../screens/notifications/i_declined_screen.dart';
 import '../screens/notifications/they_declined_screen.dart';
@@ -49,15 +42,21 @@ import '../screens/legal/terms_screen.dart';
 import '../screens/legal/privacy_policy_screen.dart';
 import '../screens/legal/policy_screen.dart';
 import '../screens/splash/splash_screen.dart';
+import '../member/member_shell.dart';
+import '../member/profile/profile_screen.dart';
+import '../member/activity/inbox.dart';
+import '../member/messenger/chat_screen.dart';
+import '../member/settings/account_settings_screen.dart';
+import '../member/settings/search_by_id_screen.dart';
+import '../member/astro/kundli_screens.dart';
+import '../member/profile/profile_pager.dart';
+import '../member/stories/success_stories_screen.dart';
+import '../member/settings/safety_center_screen.dart';
 import '../models/profile_models.dart';
-import '../theme/colors.dart';
-import '../widgets/common/header_widget.dart';
-import '../widgets/common/sidebar_widget.dart';
 import '../providers/auth_provider.dart';
+import '../utils/screen_routes.dart';
 
 final GlobalKey<NavigatorState> _rootNavigatorKey = GlobalKey<NavigatorState>();
-final GlobalKey<NavigatorState> _shellNavigatorKey =
-    GlobalKey<NavigatorState>();
 
 GoRouter createAppRouter(AuthProvider authProvider) {
   return GoRouter(
@@ -79,34 +78,21 @@ GoRouter createAppRouter(AuthProvider authProvider) {
 
       final isLoggedIn = authProvider.isAuthenticated;
       final isGoingToLogin =
-          currentPath == '/login' || currentPath == '/register';
+          currentPath == '/login' || currentPath == '/register' || currentPath == '/welcome';
       final isGoingToForgotPassword = currentPath == '/forgot-password';
 
       // If logged in and trying to access login/register, redirect based on screenName
       if (isLoggedIn && isGoingToLogin) {
-        final screenName = authProvider.user?.screenName
-                ?.toLowerCase()
-                .replaceAll(RegExp(r'\s+'), '') ??
-            '';
-        final routeMap = {
-          'personaldetails': '/personal-details',
-          'careerdetails': '/career-details',
-          'socialdetails': '/social-details',
-          'srcmdetails': '/srcm-details',
-          'familydetails': '/family-details',
-          'partnerpreferences': '/partner-preference',
-          'aboutyou': '/about-you',
-          'underverification': '/verification-pending',
-          'dashboard': '/',
-        };
-        // Only go to dashboard if screenName is explicitly "dashboard"
-        final redirectPath = routeMap[screenName] ?? '/personal-details';
-        return redirectPath;
+        return routeForScreen(authProvider.user?.screenName);
       }
 
-      // If not logged in and trying to access protected route, redirect to login
-      if (!isLoggedIn && !isGoingToLogin && !isGoingToForgotPassword) {
-        return '/login';
+      // Pages that everybody may read, also while registering
+      const publicPages = ['/terms', '/privacy', '/policy'];
+      if (!isLoggedIn &&
+          !isGoingToLogin &&
+          !isGoingToForgotPassword &&
+          !publicPages.contains(currentPath)) {
+        return '/welcome';
       }
 
       return null; // No redirect needed
@@ -118,6 +104,10 @@ GoRouter createAppRouter(AuthProvider authProvider) {
         builder: (context, state) => const SplashScreen(),
       ),
       // Auth Routes
+      GoRoute(
+        path: '/welcome',
+        builder: (context, state) => const WelcomeScreen(),
+      ),
       GoRoute(
         path: '/login',
         builder: (context, state) => const LoginScreen(),
@@ -167,44 +157,64 @@ GoRouter createAppRouter(AuthProvider authProvider) {
         path: '/about-you',
         builder: (context, state) => const AboutYouScreen(),
       ),
-      // Main Shell with Bottom Navigation
-      ShellRoute(
-        navigatorKey: _shellNavigatorKey,
-        builder: (context, state, child) => MainTabsScreen(child: child),
-        routes: [
-          GoRoute(
-            path: '/',
-            builder: (context, state) => const DashboardScreen(),
-          ),
-          GoRoute(
-            path: '/search',
-            builder: (context, state) => const SearchScreen(),
-          ),
-          GoRoute(
-            path: '/daily-picks',
-            builder: (context, state) => const DailyPicksScreen(),
-          ),
-          GoRoute(
-            path: '/profile-visitors',
-            builder: (context, state) => const ProfileVisitorsScreen(),
-          ),
-          GoRoute(
-            path: '/profiles',
-            builder: (context, state) => const ProfilesScreen(),
-          ),
-        ],
+      // Member area: Matches, Activity, Messenger, Member
+      GoRoute(
+        path: '/',
+        builder: (context, state) => MemberShell(
+            initialTab: int.tryParse(state.uri.queryParameters['tab'] ?? '') ?? 0),
       ),
-      // Membership route outside ShellRoute to avoid duplicate bottom nav
-          GoRoute(
-            path: '/membership',
-            builder: (context, state) => const MembershipScreen(),
+      // Old pages of the five-tab app now open the matching tab
+      GoRoute(path: '/search', redirect: (_, __) => '/'),
+      GoRoute(path: '/daily-picks', redirect: (_, __) => '/'),
+      GoRoute(path: '/profiles', redirect: (_, __) => '/'),
+      GoRoute(path: '/profile-visitors', redirect: (_, __) => '/inbox?title=Profile%20Visits&lists=visitors'),
+      GoRoute(path: '/membership', redirect: (_, __) => '/?tab=3'),
+      GoRoute(path: '/spotlight', redirect: (_, __) => '/?tab=3'),
+      GoRoute(path: '/contacts', redirect: (_, __) => '/inbox?title=Contacts&lists=contactsViewed,sharedWithMe,sharedByMe'),
+      GoRoute(
+        path: '/inbox',
+        builder: (context, state) {
+          final q = state.uri.queryParameters;
+          final lists = [
+            for (final name in (q['lists'] ?? 'received').split(','))
+              if (Inboxes.byName[name] != null) Inboxes.byName[name]!
+          ];
+          return InboxScreen(
+            title: q['title'] ?? 'Activity',
+            lists: lists.isEmpty ? [Inboxes.received] : lists,
+            initial: int.tryParse(q['tab'] ?? '') ?? 0,
+          );
+        },
       ),
+      GoRoute(
+        path: '/chat/:id',
+        builder: (context, state) => ChatScreen(
+          otherId: state.pathParameters['id']!,
+          name: state.uri.queryParameters['name'] ?? '',
+        ),
+      ),
+      GoRoute(path: '/astrology', builder: (context, state) => const AstroServicesScreen()),
+      GoRoute(path: '/success-stories', builder: (context, state) => const SuccessStoriesScreen()),
+      GoRoute(path: '/kundli-matches', builder: (context, state) => const KundliMatchesScreen()),
+      GoRoute(
+        path: '/kundli-milan/:id',
+        builder: (context, state) => KundliMilanScreen(
+          id: state.pathParameters['id']!,
+          name: state.uri.queryParameters['name'] ?? '',
+        ),
+      ),
+      GoRoute(path: '/search-by-id', builder: (context, state) => const SearchByIdScreen()),
+      GoRoute(path: '/account-settings', builder: (context, state) => const AccountSettingsScreen()),
+      GoRoute(path: '/safety', builder: (context, state) => const SafetyCenterScreen()),
+      GoRoute(path: '/privacy-settings', builder: (context, state) => const PrivacySettingsScreen()),
       // Profile Detail
       GoRoute(
         path: '/profile/:id',
         builder: (context, state) {
           final profileId = state.pathParameters['id']!;
-          return ProfileDetailScreen(profileId: profileId);
+          final nav = state.extra;
+          if (nav is ProfileNav && nav.ids.length > 1) return ProfilePager(nav: nav);
+          return ProfileScreen(id: profileId);
         },
       ),
       // Search Results
@@ -219,7 +229,7 @@ GoRouter createAppRouter(AuthProvider authProvider) {
       // Profile Lists
       GoRoute(
         path: '/interest-received',
-        builder: (context, state) => const InterestReceivedListScreen(),
+        builder: (context, state) => const ProfileListScreen(lists: [ProfileListType.interestReceived]),
       ),
       GoRoute(
         path: '/interests-received',
@@ -247,21 +257,15 @@ GoRouter createAppRouter(AuthProvider authProvider) {
       ),
       GoRoute(
         path: '/just-joined',
-        builder: (context, state) => const ProfileListScreen(
-          listType: ProfileListType.justJoined,
-        ),
+        builder: (context, state) => const ProfileListScreen(lists: [ProfileListType.justJoined]),
       ),
       GoRoute(
         path: '/daily-recommendations',
-        builder: (context, state) => const ProfileListScreen(
-          listType: ProfileListType.dailyRecommendations,
-        ),
+        builder: (context, state) => const ProfileListScreen(lists: [ProfileListType.dailyRecommendations]),
       ),
       GoRoute(
         path: '/all-profiles',
-        builder: (context, state) => const ProfileListScreen(
-          listType: ProfileListType.allProfiles,
-        ),
+        builder: (context, state) => const ProfileListScreen(lists: [ProfileListType.allProfiles]),
       ),
       // My Profile
       GoRoute(
@@ -271,7 +275,7 @@ GoRouter createAppRouter(AuthProvider authProvider) {
       // Settings
       GoRoute(
         path: '/settings-partner-preference',
-        builder: (context, state) => const settings.PartnerPreferenceScreen(),
+        builder: (context, state) => const PartnerPrefsScreen(),
       ),
       GoRoute(
         path: '/change-password',
@@ -288,7 +292,7 @@ GoRouter createAppRouter(AuthProvider authProvider) {
       // Notifications
       GoRoute(
         path: '/notifications',
-        builder: (context, state) => const NotificationsScreen(),
+        builder: (context, state) => const WhatsNewScreen(),
       ),
       GoRoute(
         path: '/unlocked-profiles',
@@ -351,124 +355,4 @@ GoRouter createAppRouter(AuthProvider authProvider) {
       ),
     ],
   );
-}
-
-// Legacy Route Generator for compatibility
-class AppRouter {
-  static Route<dynamic> generateRoute(RouteSettings settings) {
-    switch (settings.name) {
-      case '/login':
-        return MaterialPageRoute(builder: (_) => const LoginScreen());
-      case '/register':
-        return MaterialPageRoute(builder: (_) => const RegisterScreen());
-      case '/forgot-password':
-        return MaterialPageRoute(builder: (_) => const ForgotPasswordScreen());
-      default:
-        return MaterialPageRoute(
-          builder: (_) => const Scaffold(
-            body: Center(child: Text('Page not found')),
-          ),
-        );
-    }
-  }
-}
-
-class MainTabsScreen extends StatefulWidget {
-  final Widget child;
-
-  const MainTabsScreen({
-    super.key,
-    required this.child,
-  });
-
-  @override
-  State<MainTabsScreen> createState() => _MainTabsScreenState();
-}
-
-class _MainTabsScreenState extends State<MainTabsScreen> {
-  int _calculateSelectedIndex(BuildContext context) {
-    final location = GoRouterState.of(context).uri.path;
-    if (location.startsWith('/search')) return 1;
-    if (location.startsWith('/daily-picks')) return 2;
-    if (location.startsWith('/profiles')) return 3;
-    if (location.startsWith('/membership')) return 4;
-    return 0;
-  }
-
-  void _onTap(int index) {
-    switch (index) {
-      case 0:
-        context.go('/');
-        break;
-      case 1:
-        context.go('/search');
-        break;
-      case 2:
-        context.go('/daily-picks');
-        break;
-      case 3:
-        context.go('/profiles');
-        break;
-      case 4:
-        context.go('/membership');
-        break;
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Scaffold(
-      appBar: const HeaderWidget(),
-      drawer: const SidebarWidget(),
-      body: widget.child,
-      bottomNavigationBar: Container(
-        decoration: BoxDecoration(
-          color: theme.cardColor,
-          border: Border(
-            top: BorderSide(color: theme.dividerColor),
-          ),
-        ),
-        child: BottomNavigationBar(
-          currentIndex: _calculateSelectedIndex(context),
-          onTap: _onTap,
-          type: BottomNavigationBarType.fixed,
-          backgroundColor: theme.cardColor,
-          selectedItemColor: AppColors.primary,
-          unselectedItemColor: theme.textTheme.bodySmall?.color,
-          selectedLabelStyle: const TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-          ),
-          unselectedLabelStyle: const TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-          ),
-          items: const [
-            BottomNavigationBarItem(
-              icon: Icon(Icons.home),
-              label: 'Dashboard',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.search),
-              label: 'Search',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.star),
-              label: 'Daily Picks',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.people),
-              label: 'Profiles',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.card_membership),
-              label: 'Membership',
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }

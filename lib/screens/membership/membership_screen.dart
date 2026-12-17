@@ -22,7 +22,6 @@ class _MembershipScreenState extends State<MembershipScreen> {
   String? _error;
   final List<Map<String, dynamic>> _plans = [];
   Map<String, dynamic>? _activePlan;
-  int _heartCoins = 0;
 
   @override
   void initState() {
@@ -64,7 +63,6 @@ class _MembershipScreenState extends State<MembershipScreen> {
               'name': plan.planName,
               'price': plan.membershipAmount,
               'duration': plan.duration,
-              'heartCoins': plan.heartCoins,
               'features': plan.features ?? [],
               'currency': plan.currency,
             });
@@ -82,15 +80,14 @@ class _MembershipScreenState extends State<MembershipScreen> {
                 'name': membership.planName ?? 'Active Plan',
                 'expiryDate': membership.memberShipExpiryDate,
                 'membership_id': membership.membership_id,
+                'daysLeft': membership.daysLeft,
+                'benefits': membership.benefits,
               };
-              _heartCoins = membership.heartCoins;
             } else {
               _activePlan = null;
-              _heartCoins = 0;
             }
           } else {
             _activePlan = null;
-            _heartCoins = 0;
           }
 
           _isLoading = false;
@@ -384,21 +381,26 @@ class _MembershipScreenState extends State<MembershipScreen> {
                                           ),
                                         ),
                                       ],
-                                      const SizedBox(height: 4),
-                                      Text(
-                                        '$_heartCoins Heart Coins remaining',
-                                        style: TextStyle(
-                                          color: AppColors.success
-                                              .withOpacity(0.8),
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.normal,
+                                      for (final line in [
+                                        '${_activePlan!['daysLeft']} days left',
+                                        ..._activePlan!['benefits'],
+                                      ]) ...[
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          line,
+                                          style: TextStyle(
+                                            color: AppColors.success
+                                                .withOpacity(0.8),
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.normal,
+                                          ),
                                         ),
-                                      ),
+                                      ],
                                     ],
                                     if (_activePlan == null) ...[
                                       const SizedBox(height: 4),
                                       Text(
-                                        'Unlock premium filters, heart coins, and faster matches.',
+                                        'Get a plan to see contact details and start chats.',
                                         style: TextStyle(
                                           color: AppColors.primary
                                               .withOpacity(0.8),
@@ -486,11 +488,6 @@ class _MembershipScreenState extends State<MembershipScreen> {
                 ),
               ),
             ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            '${plan['heartCoins']} Heart Coins • ${plan['duration']} ${plan['duration'] == 1 ? 'month' : 'months'} validity',
-            style: theme.textTheme.bodySmall,
           ),
           const SizedBox(height: 16),
           // Features
@@ -588,6 +585,7 @@ class _MembershipScreenState extends State<MembershipScreen> {
           RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]},');
     }
     if (price is num) {
+      if (price != price.roundToDouble()) return price.toStringAsFixed(2);
       return price.toInt().toString().replaceAllMapped(
           RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]},');
     }

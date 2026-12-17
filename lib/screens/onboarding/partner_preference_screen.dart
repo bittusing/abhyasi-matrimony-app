@@ -9,6 +9,8 @@ import '../../theme/colors.dart';
 import '../../models/profile_models.dart';
 import '../../widgets/common/searchable_dropdown.dart';
 import '../../widgets/common/searchable_multi_select.dart';
+import '../../theme/js.dart';
+import 'onboarding_ui.dart';
 
 class PartnerPreferenceScreen extends StatefulWidget {
   const PartnerPreferenceScreen({super.key});
@@ -359,46 +361,34 @@ class _PartnerPreferenceScreenState extends State<PartnerPreferenceScreen> {
     required Function(String?) onMinChanged,
     required Function(String?) onMaxChanged,
   }) {
-    final theme = Theme.of(context);
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: theme.cardColor.withOpacity(0.5),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: theme.dividerColor.withOpacity(0.5),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: SearchableDropdown(
+                label: minLabel,
+                value: minValue,
+                options: options,
+                hint: 'Select',
+                onChanged: onMinChanged,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: SearchableDropdown(
+                label: maxLabel,
+                value: maxValue,
+                options: options,
+                hint: 'Select',
+                onChanged: onMaxChanged,
+              ),
+            ),
+          ],
         ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _buildLabel(label),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: SearchableDropdown(
-                  label: minLabel,
-                  value: minValue,
-                  options: options,
-                  hint: 'Select $minLabel',
-                  onChanged: onMinChanged,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: SearchableDropdown(
-                  label: maxLabel,
-                  value: maxValue,
-                  options: options,
-                  hint: 'Select $maxLabel',
-                  onChanged: onMaxChanged,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
+      ],
     );
   }
 
@@ -408,58 +398,19 @@ class _PartnerPreferenceScreenState extends State<PartnerPreferenceScreen> {
     required List<LookupOption> options,
     required Function(String) onToggle,
   }) {
-    final theme = Theme.of(context);
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _buildLabel(label),
-        const SizedBox(height: 8),
+        OLabel(label),
         Wrap(
-          spacing: 8,
-          runSpacing: 8,
+          spacing: 10,
+          runSpacing: 10,
           children: options.map((option) {
             final value = option.value?.toString() ?? '';
-            final isSelected = selectedValues.contains(value);
-            return GestureDetector(
+            return JsChip(
+              option.label,
+              selected: selectedValues.contains(value),
               onTap: () => onToggle(value),
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                decoration: BoxDecoration(
-                  color: isSelected
-                      ? AppColors.primary.withOpacity(0.1)
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: isSelected ? AppColors.primary : theme.dividerColor,
-                    width: 2,
-                  ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      isSelected ? Icons.check_circle : Icons.circle_outlined,
-                      size: 18,
-                      color: isSelected
-                          ? AppColors.primary
-                          : theme.textTheme.bodySmall?.color,
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      option.label,
-                      style: TextStyle(
-                        color: isSelected
-                            ? AppColors.primary
-                            : theme.textTheme.bodyLarge?.color,
-                        fontWeight:
-                            isSelected ? FontWeight.w600 : FontWeight.normal,
-                        fontSize: 14,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
             );
           }).toList(),
         ),
@@ -467,444 +418,224 @@ class _PartnerPreferenceScreenState extends State<PartnerPreferenceScreen> {
     );
   }
 
-  Widget _buildLabel(String text, {bool isRequired = false}) {
-    return Text.rich(
-      TextSpan(
-        text: text,
-        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              fontWeight: FontWeight.w500,
-            ),
-        children: isRequired
-            ? [
-                const TextSpan(
-                  text: ' *',
-                  style: TextStyle(color: AppColors.primary),
-                ),
-              ]
-            : null,
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final lookupProvider = Provider.of<LookupProvider>(context);
 
-    return Scaffold(
-      body: SafeArea(
-        child: _isLoading
-            ? const Center(child: CircularProgressIndicator())
-            : SingleChildScrollView(
-                padding: const EdgeInsets.all(16),
-                child: Form(
-                  key: _formKey,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      // Progress indicator
-                      Container(
-                        height: 2,
-                        decoration: BoxDecoration(
-                          color: theme.dividerColor.withOpacity(0.3),
-                          borderRadius: BorderRadius.circular(1),
-                        ),
-                        child: FractionallySizedBox(
-                          widthFactor: 6 / 7,
-                          alignment: Alignment.centerLeft,
-                          child: Container(
-                            decoration: BoxDecoration(
-                              gradient: const LinearGradient(
-                                colors: AppColors.gradientColors,
-                              ),
-                              borderRadius: BorderRadius.circular(1),
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      // Step indicator
-                      Text(
-                        'STEP 6 OF 7',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: 2,
-                          color: AppColors.primary,
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 8),
-                      // Title
-                      Text(
-                        'Partner Preferences',
-                        style: theme.textTheme.headlineSmall?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Update your ideal partner criteria to find the perfect match.',
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: theme.colorScheme.onSurface.withOpacity(0.7),
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 32),
-                      // Basic Preferences Section
-                      Container(
-                        padding: const EdgeInsets.all(20),
-                        decoration: BoxDecoration(
-                          color: theme.cardColor,
-                          borderRadius: BorderRadius.circular(24),
-                          border: Border.all(
-                            color: theme.dividerColor.withOpacity(0.5),
-                          ),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Basic Preferences',
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            const SizedBox(height: 16),
-                            _buildRangeGroup(
-                              label: 'Age',
-                              minLabel: 'Min Age',
-                              maxLabel: 'Max Age',
-                              minValue: _minAge,
-                              maxValue: _maxAge,
-                              options: lookupProvider.ageOptions,
-                              onMinChanged: (value) {
-                                setState(() => _minAge = value);
-                              },
-                              onMaxChanged: (value) {
-                                setState(() => _maxAge = value);
-                              },
-                            ),
-                            const SizedBox(height: 16),
-                            _buildRangeGroup(
-                              label: 'Height',
-                              minLabel: 'Min Height',
-                              maxLabel: 'Max Height',
-                              minValue: _minHeight,
-                              maxValue: _maxHeight,
-                              options: lookupProvider.heightOptions,
-                              onMinChanged: (value) {
-                                setState(() => _minHeight = value);
-                              },
-                              onMaxChanged: (value) {
-                                setState(() => _maxHeight = value);
-                              },
-                            ),
-                            const SizedBox(height: 16),
-                            _buildRangeGroup(
-                              label: 'Income',
-                              minLabel: 'Min Income',
-                              maxLabel: 'Max Income',
-                              minValue: _minIncome,
-                              maxValue: _maxIncome,
-                              options: lookupProvider.incomeOptions,
-                              onMinChanged: (value) {
-                                setState(() => _minIncome = value);
-                              },
-                              onMaxChanged: (value) {
-                                setState(() => _maxIncome = value);
-                              },
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      // Location & Background Section
-                      Container(
-                        padding: const EdgeInsets.all(20),
-                        decoration: BoxDecoration(
-                          color: theme.cardColor,
-                          borderRadius: BorderRadius.circular(24),
-                          border: Border.all(
-                            color: theme.dividerColor.withOpacity(0.5),
-                          ),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Location & Background',
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            const SizedBox(height: 16),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: SearchableMultiSelect(
-                                    label: 'Country',
-                                    values: _selectedCountries,
-                                    options: lookupProvider.countries,
-                                    hint: 'Select country',
-                                    onChanged: (values) {
-                                      setState(
-                                          () => _selectedCountries = values);
-                                    },
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: SearchableMultiSelect(
-                                    label: 'Residential Status',
-                                    values: _selectedResidentialStatuses,
-                                    options: lookupProvider.residentialStatuses,
-                                    hint: 'Select residential status',
-                                    onChanged: (values) {
-                                      setState(() =>
-                                          _selectedResidentialStatuses =
-                                              values);
-                                    },
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 16),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: SearchableMultiSelect(
-                                    label: 'Occupation',
-                                    values: _selectedOccupations,
-                                    options: lookupProvider.occupations,
-                                    hint: 'Select occupation',
-                                    onChanged: (values) {
-                                      setState(
-                                          () => _selectedOccupations = values);
-                                    },
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: SearchableMultiSelect(
-                                    label: 'Mother Tongue',
-                                    values: _selectedMotherTongues,
-                                    options: lookupProvider.motherTongues,
-                                    hint: 'Select mother tongue',
-                                    onChanged: (values) {
-                                      setState(() =>
-                                          _selectedMotherTongues = values);
-                                    },
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      // Religion & Family Section
-                      Container(
-                        padding: const EdgeInsets.all(20),
-                        decoration: BoxDecoration(
-                          color: theme.cardColor,
-                          borderRadius: BorderRadius.circular(24),
-                          border: Border.all(
-                            color: theme.dividerColor.withOpacity(0.5),
-                          ),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Religion & Family',
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            const SizedBox(height: 16),
-                            _buildCheckboxGroup(
-                              label: 'Religion',
-                              selectedValues: _selectedReligions,
-                              options: lookupProvider.religions,
-                              onToggle: (value) {
-                                setState(() {
-                                  if (_selectedReligions.contains(value)) {
-                                    _selectedReligions.remove(value);
-                                  } else {
-                                    _selectedReligions.add(value);
-                                  }
-                                });
-                              },
-                            ),
-                            const SizedBox(height: 16),
-                            _buildCheckboxGroup(
-                              label: 'Marital Status',
-                              selectedValues: _selectedMaritalStatuses,
-                              options: lookupProvider.maritalStatuses,
-                              onToggle: (value) {
-                                setState(() {
-                                  if (_selectedMaritalStatuses
-                                      .contains(value)) {
-                                    _selectedMaritalStatuses.remove(value);
-                                  } else {
-                                    _selectedMaritalStatuses.add(value);
-                                  }
-                                });
-                              },
-                            ),
-                            const SizedBox(height: 16),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: SearchableMultiSelect(
-                                    label: 'Caste',
-                                    values: _selectedCastes,
-                                    options: lookupProvider.castes,
-                                    hint: 'Select caste',
-                                    onChanged: (values) {
-                                      setState(() => _selectedCastes = values);
-                                    },
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: SearchableMultiSelect(
-                                    label: 'Education',
-                                    values: _selectedEducations,
-                                    options: lookupProvider.highestEducation,
-                                    hint: 'Select education',
-                                    onChanged: (values) {
-                                      setState(
-                                          () => _selectedEducations = values);
-                                    },
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      // Horoscope Section
-                      Container(
-                        padding: const EdgeInsets.all(20),
-                        decoration: BoxDecoration(
-                          color: theme.cardColor,
-                          borderRadius: BorderRadius.circular(24),
-                          border: Border.all(
-                            color: theme.dividerColor.withOpacity(0.5),
-                          ),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Horoscope',
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            const SizedBox(height: 16),
-                            SearchableMultiSelect(
-                              label: 'Horoscope',
-                              values: _selectedHoroscopes,
-                              options: lookupProvider.horoscopes,
-                              hint: 'Select horoscope',
-                              onChanged: (values) {
-                                setState(() => _selectedHoroscopes = values);
-                              },
-                            ),
-                            const SizedBox(height: 16),
-                            _buildCheckboxGroup(
-                              label: 'Manglik',
-                              selectedValues: _selectedManglik,
-                              options: lookupProvider.manglik,
-                              onToggle: (value) {
-                                setState(() {
-                                  if (_selectedManglik.contains(value)) {
-                                    _selectedManglik.remove(value);
-                                  } else {
-                                    _selectedManglik.add(value);
-                                  }
-                                });
-                              },
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 32),
-                      // Cancel and Save buttons
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          TextButton(
-                            onPressed: () {
-                              context.go('/family-details');
-                            },
-                            child: const Text('← Back'),
-                          ),
-                          Row(
-                            children: [
-                              TextButton(
-                                onPressed: () {
-                                  context.go('/');
-                                },
-                                child: const Text('Cancel'),
-                              ),
-                              const SizedBox(width: 12),
-                              Container(
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(999),
-                                  gradient: const LinearGradient(
-                                    colors: AppColors.gradientColors,
-                                  ),
-                                ),
-                                child: ElevatedButton(
-                                  onPressed:
-                                      _isSubmitting ? null : _handleSubmit,
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: Colors.transparent,
-                                    shadowColor: Colors.transparent,
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 32,
-                                      vertical: 12,
-                                    ),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(999),
-                                    ),
-                                  ),
-                                  child: _isSubmitting
-                                      ? const SizedBox(
-                                          height: 20,
-                                          width: 20,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 2,
-                                            valueColor:
-                                                AlwaysStoppedAnimation<Color>(
-                                                    Colors.white),
-                                          ),
-                                        )
-                                      : const Text(
-                                          'Save Preferences',
-                                          style: TextStyle(
-                                            color: Colors.white,
-                                            fontSize: 16,
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                        ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
+    return OnboardingFrame(
+      step: 6,
+      formKey: _formKey,
+      loading: _isLoading,
+      title: 'Partner Preferences',
+      subtitle: 'Update your ideal partner criteria to find the perfect match.',
+      onBack: () => context.go('/family-details'),
+      busy: _isSubmitting,
+      onNext: _handleSubmit,
+      nextLabel: 'Save Preferences',
+      aboveButton: Center(
+        child: GestureDetector(
+          onTap: () {
+            context.go('/');
+          },
+          child: const Text('Skip for now', style: Js.link),
+        ),
+      ),
+      children: [
+        OSection(title: 'Basic Preferences', children: [
+          _buildRangeGroup(
+            label: 'Age',
+            minLabel: 'Min Age',
+            maxLabel: 'Max Age',
+            minValue: _minAge,
+            maxValue: _maxAge,
+            options: lookupProvider.ageOptions,
+            onMinChanged: (value) {
+              setState(() => _minAge = value);
+            },
+            onMaxChanged: (value) {
+              setState(() => _maxAge = value);
+            },
+          ),
+          oGap,
+          _buildRangeGroup(
+            label: 'Height',
+            minLabel: 'Min Height',
+            maxLabel: 'Max Height',
+            minValue: _minHeight,
+            maxValue: _maxHeight,
+            options: lookupProvider.heightOptions,
+            onMinChanged: (value) {
+              setState(() => _minHeight = value);
+            },
+            onMaxChanged: (value) {
+              setState(() => _maxHeight = value);
+            },
+          ),
+          oGap,
+          _buildRangeGroup(
+            label: 'Income',
+            minLabel: 'Min Income',
+            maxLabel: 'Max Income',
+            minValue: _minIncome,
+            maxValue: _maxIncome,
+            options: lookupProvider.incomeOptions,
+            onMinChanged: (value) {
+              setState(() => _minIncome = value);
+            },
+            onMaxChanged: (value) {
+              setState(() => _maxIncome = value);
+            },
+          ),
+        ]),
+        oGap,
+        OSection(title: 'Location & Background', children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: SearchableMultiSelect(
+                  label: 'Country',
+                  values: _selectedCountries,
+                  options: lookupProvider.countries,
+                  hint: 'Select country',
+                  onChanged: (values) {
+                    setState(() => _selectedCountries = values);
+                  },
                 ),
               ),
-      ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: SearchableMultiSelect(
+                  label: 'Residential Status',
+                  values: _selectedResidentialStatuses,
+                  options: lookupProvider.residentialStatuses,
+                  hint: 'Select residential status',
+                  onChanged: (values) {
+                    setState(() => _selectedResidentialStatuses = values);
+                  },
+                ),
+              ),
+            ],
+          ),
+          oGap,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: SearchableMultiSelect(
+                  label: 'Occupation',
+                  values: _selectedOccupations,
+                  options: lookupProvider.occupations,
+                  hint: 'Select occupation',
+                  onChanged: (values) {
+                    setState(() => _selectedOccupations = values);
+                  },
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: SearchableMultiSelect(
+                  label: 'Mother Tongue',
+                  values: _selectedMotherTongues,
+                  options: lookupProvider.motherTongues,
+                  hint: 'Select mother tongue',
+                  onChanged: (values) {
+                    setState(() => _selectedMotherTongues = values);
+                  },
+                ),
+              ),
+            ],
+          ),
+        ]),
+        oGap,
+        OSection(title: 'Religion & Family', children: [
+          _buildCheckboxGroup(
+            label: 'Religion',
+            selectedValues: _selectedReligions,
+            options: lookupProvider.religions,
+            onToggle: (value) {
+              setState(() {
+                if (_selectedReligions.contains(value)) {
+                  _selectedReligions.remove(value);
+                } else {
+                  _selectedReligions.add(value);
+                }
+              });
+            },
+          ),
+          oGap,
+          _buildCheckboxGroup(
+            label: 'Marital Status',
+            selectedValues: _selectedMaritalStatuses,
+            options: lookupProvider.maritalStatuses,
+            onToggle: (value) {
+              setState(() {
+                if (_selectedMaritalStatuses.contains(value)) {
+                  _selectedMaritalStatuses.remove(value);
+                } else {
+                  _selectedMaritalStatuses.add(value);
+                }
+              });
+            },
+          ),
+          oGap,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: SearchableMultiSelect(
+                  label: 'Caste',
+                  values: _selectedCastes,
+                  options: lookupProvider.castes,
+                  hint: 'Select caste',
+                  onChanged: (values) {
+                    setState(() => _selectedCastes = values);
+                  },
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: SearchableMultiSelect(
+                  label: 'Education',
+                  values: _selectedEducations,
+                  options: lookupProvider.highestEducation,
+                  hint: 'Select education',
+                  onChanged: (values) {
+                    setState(() => _selectedEducations = values);
+                  },
+                ),
+              ),
+            ],
+          ),
+        ]),
+        oGap,
+        OSection(title: 'Horoscope', children: [
+          SearchableMultiSelect(
+            label: 'Horoscope',
+            values: _selectedHoroscopes,
+            options: lookupProvider.horoscopes,
+            hint: 'Select horoscope',
+            onChanged: (values) {
+              setState(() => _selectedHoroscopes = values);
+            },
+          ),
+          oGap,
+          _buildCheckboxGroup(
+            label: 'Manglik',
+            selectedValues: _selectedManglik,
+            options: lookupProvider.manglik,
+            onToggle: (value) {
+              setState(() {
+                if (_selectedManglik.contains(value)) {
+                  _selectedManglik.remove(value);
+                } else {
+                  _selectedManglik.add(value);
+                }
+              });
+            },
+          ),
+        ]),
+      ],
     );
   }
 }

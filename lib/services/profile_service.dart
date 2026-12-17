@@ -80,6 +80,23 @@ class ProfileService {
     return ApiProfileResponse.fromJson(response);
   }
 
+  /// One page of a list. [endpoint] is for example "dashboard/getAllProfiles".
+  Future<ApiProfileResponse> getPage(String endpoint,
+      {int page = 1, int limit = 12}) async {
+    final response = await _apiClient
+        .get<Map<String, dynamic>>('$endpoint?page=$page&limit=$limit');
+    return ApiProfileResponse.fromJson(response);
+  }
+
+  Future<ApiProfileResponse> searchPage(ProfileSearchPayload filters,
+      {int page = 1, int limit = 12}) async {
+    final response = await _apiClient.post<Map<String, dynamic>>(
+      '/dashboard/searchProfile?page=$page&limit=$limit',
+      body: filters.toJson(),
+    );
+    return ApiProfileResponse.fromJson(response);
+  }
+
   // Generic endpoint method for dynamic profile lists
   Future<ApiProfileResponse> getProfilesByEndpoint(String endpoint) async {
     final response = await _apiClient.get<dynamic>(endpoint);

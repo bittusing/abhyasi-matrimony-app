@@ -7,6 +7,7 @@ import '../../services/api_client.dart';
 import '../../theme/colors.dart';
 import '../../models/profile_models.dart';
 import '../../widgets/common/searchable_dropdown.dart';
+import 'onboarding_ui.dart';
 
 class CareerDetailsScreen extends StatefulWidget {
   const CareerDetailsScreen({super.key});
@@ -238,285 +239,74 @@ class _CareerDetailsScreenState extends State<CareerDetailsScreen> {
     }
   }
 
-  Widget _buildLabel(String text, {bool isRequired = false}) {
-    return Text.rich(
-      TextSpan(
-        text: text,
-        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              fontWeight: FontWeight.w500,
-            ),
-        children: isRequired
-            ? [
-                const TextSpan(
-                  text: ' *',
-                  style: TextStyle(color: AppColors.primary),
-                ),
-              ]
-            : null,
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final lookupProvider = Provider.of<LookupProvider>(context);
 
-    return Scaffold(
-      body: SafeArea(
-        child: _isLoading
-            ? const Center(child: CircularProgressIndicator())
-            : SingleChildScrollView(
-                padding: const EdgeInsets.all(16),
-                child: Form(
-                  key: _formKey,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      // Progress indicator
-                      Container(
-                        height: 2,
-                        decoration: BoxDecoration(
-                          color: theme.dividerColor.withOpacity(0.3),
-                          borderRadius: BorderRadius.circular(1),
-                        ),
-                        child: FractionallySizedBox(
-                          widthFactor: 2 / 7,
-                          alignment: Alignment.centerLeft,
-                          child: Container(
-                            decoration: BoxDecoration(
-                              gradient: const LinearGradient(
-                                colors: AppColors.gradientColors,
-                              ),
-                              borderRadius: BorderRadius.circular(1),
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      // Step indicator
-                      Text(
-                        'STEP 2 OF 7',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: 2,
-                          color: AppColors.primary,
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 8),
-                      // Title
-                      Text(
-                        'Fill in your Career Details',
-                        style: theme.textTheme.headlineSmall?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Provide additional information like your education, profession and income.',
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: theme.colorScheme.onSurface.withOpacity(0.7),
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 32),
-                      // Education Section
-                      Container(
-                        padding: const EdgeInsets.all(20),
-                        decoration: BoxDecoration(
-                          color: theme.cardColor,
-                          borderRadius: BorderRadius.circular(24),
-                          border: Border.all(
-                            color: theme.dividerColor.withOpacity(0.5),
-                          ),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'EDUCATION',
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                letterSpacing: 1,
-                                color: theme.colorScheme.onSurface
-                                    .withOpacity(0.5),
-                              ),
-                            ),
-                            const SizedBox(height: 16),
-                            SearchableDropdown(
-                              label: 'Highest Qualification',
-                              value: _selectedQualification,
-                              options: lookupProvider.highestEducation,
-                              hint: 'Select education',
-                              onChanged: (value) {
-                                setState(() => _selectedQualification = value);
-                              },
-                            ),
-                            // Other UG Degree - only show when qualification is selected
-                            if (_selectedQualification != null) ...[
-                              const SizedBox(height: 16),
-                              _buildLabel('Other UG Degree'),
-                              const SizedBox(height: 8),
-                              TextFormField(
-                                controller: _otherDegreeController,
-                                decoration: InputDecoration(
-                                  hintText: 'Enter degree name',
-                                  filled: true,
-                                  fillColor: theme.cardColor,
-                                  border: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                    borderSide:
-                                        BorderSide(color: theme.dividerColor),
-                                  ),
-                                  enabledBorder: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                    borderSide:
-                                        BorderSide(color: theme.dividerColor),
-                                  ),
-                                  focusedBorder: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                    borderSide: BorderSide(
-                                        color: AppColors.primary, width: 2),
-                                  ),
-                                ),
-                                style: TextStyle(
-                                  color: theme.textTheme.bodyLarge?.color,
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      // Work Experience Section
-                      Container(
-                        padding: const EdgeInsets.all(20),
-                        decoration: BoxDecoration(
-                          color: theme.cardColor,
-                          borderRadius: BorderRadius.circular(24),
-                          border: Border.all(
-                            color: theme.dividerColor.withOpacity(0.5),
-                          ),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'WORK EXPERIENCE',
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                letterSpacing: 1,
-                                color: theme.colorScheme.onSurface
-                                    .withOpacity(0.5),
-                              ),
-                            ),
-                            const SizedBox(height: 16),
-                            SearchableDropdown(
-                              label: 'Employed In',
-                              value: _selectedEmployedIn,
-                              options: lookupProvider.employedInOptions,
-                              hint: 'Select Employed In',
-                              onChanged: (value) {
-                                setState(() => _selectedEmployedIn = value);
-                              },
-                            ),
-                            const SizedBox(height: 16),
-                            // Occupation and Income in row
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: SearchableDropdown(
-                                    label: 'Occupation',
-                                    value: _selectedOccupation,
-                                    options: lookupProvider.occupations,
-                                    hint: 'Select occupation',
-                                    onChanged: (value) {
-                                      setState(
-                                          () => _selectedOccupation = value);
-                                    },
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: SearchableDropdown(
-                                    label: 'Income',
-                                    value: _selectedIncome,
-                                    options: lookupProvider.incomeOptions,
-                                    hint: 'Select income',
-                                    onChanged: (value) {
-                                      setState(() => _selectedIncome = value);
-                                    },
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 32),
-                      // Back and Next buttons
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          TextButton(
-                            onPressed: () {
-                              context.go('/personal-details');
-                            },
-                            child: const Text('← Back'),
-                          ),
-                          Container(
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(999),
-                              gradient: const LinearGradient(
-                                colors: AppColors.gradientColors,
-                              ),
-                            ),
-                            child: ElevatedButton(
-                              onPressed: _isSubmitting ? null : _handleSubmit,
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: Colors.transparent,
-                                shadowColor: Colors.transparent,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 32,
-                                  vertical: 12,
-                                ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(999),
-                                ),
-                              ),
-                              child: _isSubmitting
-                                  ? const SizedBox(
-                                      height: 20,
-                                      width: 20,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        valueColor:
-                                            AlwaysStoppedAnimation<Color>(
-                                                Colors.white),
-                                      ),
-                                    )
-                                  : const Text(
-                                      'Next',
-                                      style: TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-      ),
+    return OnboardingFrame(
+      step: 2,
+      formKey: _formKey,
+      loading: _isLoading,
+      title: 'Fill in your Career Details',
+      subtitle:
+          'Provide additional information like your education, profession and income.',
+      onBack: () => context.go('/personal-details'),
+      busy: _isSubmitting,
+      onNext: _handleSubmit,
+      children: [
+        OSection(title: 'Education', children: [
+          SearchableDropdown(
+            label: 'Highest Qualification',
+            value: _selectedQualification,
+            options: lookupProvider.highestEducation,
+            hint: 'Select education',
+            onChanged: (value) {
+              setState(() => _selectedQualification = value);
+            },
+          ),
+          // Other UG Degree - only show when qualification is selected
+          if (_selectedQualification != null) ...[
+            oGap,
+            const OLabel('Other UG Degree'),
+            TextFormField(
+              controller: _otherDegreeController,
+              decoration: const InputDecoration(hintText: 'Enter degree name'),
+            ),
+          ],
+        ]),
+        oGap,
+        OSection(title: 'Work Experience', children: [
+          SearchableDropdown(
+            label: 'Employed In',
+            value: _selectedEmployedIn,
+            options: lookupProvider.employedInOptions,
+            hint: 'Select Employed In',
+            onChanged: (value) {
+              setState(() => _selectedEmployedIn = value);
+            },
+          ),
+          oGap,
+          SearchableDropdown(
+            label: 'Occupation',
+            value: _selectedOccupation,
+            options: lookupProvider.occupations,
+            hint: 'Select occupation',
+            onChanged: (value) {
+              setState(() => _selectedOccupation = value);
+            },
+          ),
+          oGap,
+          SearchableDropdown(
+            label: 'Income',
+            value: _selectedIncome,
+            options: lookupProvider.incomeOptions,
+            hint: 'Select income',
+            onChanged: (value) {
+              setState(() => _selectedIncome = value);
+            },
+          ),
+        ]),
+      ],
     );
   }
 }

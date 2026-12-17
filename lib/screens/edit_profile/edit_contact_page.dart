@@ -2,9 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../services/profile_service.dart';
 import '../../theme/colors.dart';
-import '../../widgets/common/header_widget.dart';
-import '../../widgets/common/bottom_navigation_widget.dart';
-import '../../widgets/common/sidebar_widget.dart';
+import '../../member/widgets/js_form.dart';
+import '../../theme/js.dart';
 
 class EditContactPage extends StatefulWidget {
   const EditContactPage({super.key});
@@ -135,208 +134,80 @@ class _EditContactPageState extends State<EditContactPage> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    if (_isLoading) {
-      return Scaffold(
-        appBar: const HeaderWidget(),
-        bottomNavigationBar: const BottomNavigationWidget(),
-        body: const Center(child: CircularProgressIndicator()),
-      );
-    }
-
-    if (_error != null || _profileData == null) {
-      return Scaffold(
-        appBar: const HeaderWidget(),
-        bottomNavigationBar: const BottomNavigationWidget(),
-        body: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(_error ?? 'Failed to load profile',
-                  style: const TextStyle(color: AppColors.error)),
-              const SizedBox(height: 16),
-              ElevatedButton(
-                onPressed: _loadData,
-                child: const Text('Retry'),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    return Scaffold(
-      appBar: const HeaderWidget(),
-      drawer: const SidebarWidget(),
-      bottomNavigationBar: const BottomNavigationWidget(),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Header
-                Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: theme.cardColor,
-                    borderRadius: BorderRadius.circular(24),
-                    border:
-                        Border.all(color: theme.dividerColor.withOpacity(0.5)),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Edit Profile',
-                        style: theme.textTheme.headlineSmall?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Update your contact information',
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: theme.textTheme.bodySmall?.color,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 24),
-                // Form
-                Container(
-                  padding: const EdgeInsets.all(24),
-                  decoration: BoxDecoration(
-                    color: theme.cardColor,
-                    borderRadius: BorderRadius.circular(24),
-                    border:
-                        Border.all(color: theme.dividerColor.withOpacity(0.5)),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      TextFormField(
-                        controller: _emailController,
-                        keyboardType: TextInputType.emailAddress,
-                        decoration: InputDecoration(
-                          labelText: 'Email Id',
-                          hintText: 'Enter Email Id',
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                        validator: (value) {
-                          if (value != null && value.isNotEmpty) {
-                            if (!value.contains('@')) {
-                              return 'Please enter a valid email';
-                            }
-                          }
-                          return null;
-                        },
-                      ),
-                      const SizedBox(height: 16),
-                      TextField(
-                        controller: _phoneNumberController,
-                        keyboardType: TextInputType.phone,
-                        decoration: InputDecoration(
-                          labelText: 'Phone Number',
-                          hintText: 'Enter Phone Number',
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      TextField(
-                        controller: _altMobileNumberController,
-                        keyboardType: TextInputType.phone,
-                        decoration: InputDecoration(
-                          labelText: 'Alternate Mobile Number',
-                          hintText: 'Enter Mobile Number',
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      TextField(
-                        controller: _alternateEmailController,
-                        keyboardType: TextInputType.emailAddress,
-                        decoration: InputDecoration(
-                          labelText: 'Alternate Email Id',
-                          hintText: 'Enter Email Id',
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      TextField(
-                        controller: _landlineController,
-                        keyboardType: TextInputType.phone,
-                        decoration: InputDecoration(
-                          labelText: 'Landline No',
-                          hintText: 'Enter Landline No',
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 24),
-                // Submit Button
-                Container(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(999),
-                    gradient: const LinearGradient(
-                      colors: AppColors.gradientColors,
-                    ),
-                  ),
-                  child: ElevatedButton(
-                    onPressed: _isSubmitting ? null : _handleSubmit,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.transparent,
-                      shadowColor: Colors.transparent,
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                    ),
-                    child: _isSubmitting
-                        ? const SizedBox(
-                            height: 20,
-                            width: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              valueColor:
-                                  AlwaysStoppedAnimation<Color>(Colors.white),
-                            ),
-                          )
-                        : const Text(
-                            'Update',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                  ),
-                ),
-              ],
+    if (!_isLoading && (_error != null || _profileData == null)) {
+      return JsEditFrame(
+        title: 'Contact Details',
+        children: [
+          const SizedBox(height: 80),
+          Text(_error ?? 'Failed to load profile',
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: AppColors.error)),
+          const SizedBox(height: 16),
+          Center(
+            child: TextButton(
+              onPressed: _loadData,
+              child: const Text('Retry', style: TextStyle(color: Js.red)),
             ),
           ),
+        ],
+      );
+    }
+
+    return JsEditFrame(
+      title: 'Contact Details',
+      formKey: _formKey,
+      loading: _isLoading,
+      saving: _isSubmitting,
+      onSave: _handleSubmit,
+      children: [
+        JsTextField(
+          controller: _emailController,
+          label: 'Email Id',
+          hint: 'Enter Email Id',
+          keyboardType: TextInputType.emailAddress,
+          capitalization: TextCapitalization.none,
+          validator: (value) {
+            if (value != null && value.isNotEmpty) {
+              if (!value.contains('@')) {
+                return 'Please enter a valid email';
+              }
+            }
+            return null;
+          },
         ),
-      ),
+        jsFieldGap,
+        JsTextField(
+          controller: _phoneNumberController,
+          label: 'Phone Number',
+          hint: 'Enter Phone Number',
+          keyboardType: TextInputType.phone,
+          capitalization: TextCapitalization.none,
+        ),
+        jsFieldGap,
+        JsTextField(
+          controller: _altMobileNumberController,
+          label: 'Alternate Mobile Number',
+          hint: 'Enter Mobile Number',
+          keyboardType: TextInputType.phone,
+          capitalization: TextCapitalization.none,
+        ),
+        jsFieldGap,
+        JsTextField(
+          controller: _alternateEmailController,
+          label: 'Alternate Email Id',
+          hint: 'Enter Email Id',
+          keyboardType: TextInputType.emailAddress,
+          capitalization: TextCapitalization.none,
+        ),
+        jsFieldGap,
+        JsTextField(
+          controller: _landlineController,
+          label: 'Landline No',
+          hint: 'Enter Landline No',
+          keyboardType: TextInputType.phone,
+          capitalization: TextCapitalization.none,
+        ),
+      ],
     );
   }
 }
-
-
-
-

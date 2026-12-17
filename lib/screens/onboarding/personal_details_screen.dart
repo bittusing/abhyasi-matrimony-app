@@ -8,6 +8,7 @@ import '../../services/api_client.dart';
 import '../../theme/colors.dart';
 import '../../models/profile_models.dart';
 import '../../widgets/common/searchable_dropdown.dart';
+import 'onboarding_ui.dart';
 
 class PersonalDetailsScreen extends StatefulWidget {
   const PersonalDetailsScreen({super.key});
@@ -404,382 +405,83 @@ class _PersonalDetailsScreenState extends State<PersonalDetailsScreen> {
     }
   }
 
-  Widget _buildLabel(String text, {bool isRequired = false}) {
-    return Text.rich(
-      TextSpan(
-        text: text,
-        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              fontWeight: FontWeight.w500,
-            ),
-        children: isRequired
-            ? [
-                const TextSpan(
-                  text: ' *',
-                  style: TextStyle(color: AppColors.primary),
-                ),
-              ]
-            : null,
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final lookupProvider = Provider.of<LookupProvider>(context);
+    final d = _selectedDate;
 
-    return Scaffold(
-      body: SafeArea(
-        child: _isLoading
-            ? const Center(child: CircularProgressIndicator())
-            : SingleChildScrollView(
-                padding: const EdgeInsets.all(16),
-                child: Form(
-                  key: _formKey,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      // Progress indicator
-                      Container(
-                        height: 2,
-                        decoration: BoxDecoration(
-                          color: theme.dividerColor.withOpacity(0.3),
-                          borderRadius: BorderRadius.circular(1),
-                        ),
-                        child: FractionallySizedBox(
-                          widthFactor: 1 / 7,
-                          alignment: Alignment.centerLeft,
-                          child: Container(
-                            decoration: BoxDecoration(
-                              gradient: const LinearGradient(
-                                colors: AppColors.gradientColors,
-                              ),
-                              borderRadius: BorderRadius.circular(1),
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      // Step indicator
-                      Text(
-                        'STEP 1 OF 7',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: 2,
-                          color: AppColors.primary,
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 8),
-                      // Title
-                      Text(
-                        'Fill in your Personal Details',
-                        style: theme.textTheme.headlineSmall?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Provide additional information like your Date of Birth, Height and Location.',
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: theme.colorScheme.onSurface.withOpacity(0.7),
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 32),
-                      // Basics Section
-                      Container(
-                        padding: const EdgeInsets.all(20),
-                        decoration: BoxDecoration(
-                          color: theme.cardColor,
-                          borderRadius: BorderRadius.circular(24),
-                          border: Border.all(
-                            color: theme.dividerColor.withOpacity(0.5),
-                          ),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'BASICS',
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                letterSpacing: 1,
-                                color: theme.colorScheme.onSurface
-                                    .withOpacity(0.5),
-                              ),
-                            ),
-                            const SizedBox(height: 16),
-                            // Gender (ToggleGroup - required, no default)
-                            _buildLabel('Gender', isRequired: true),
-                            const SizedBox(height: 8),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: GestureDetector(
-                                    onTap: () => setState(
-                                        () => _selectedGender = 'Male'),
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                          vertical: 12),
-                                      decoration: BoxDecoration(
-                                        color: _selectedGender == 'Male'
-                                            ? AppColors.primary
-                                            : Colors.transparent,
-                                        borderRadius: BorderRadius.circular(12),
-                                        border: Border.all(
-                                          color: _selectedGender == 'Male'
-                                              ? AppColors.primary
-                                              : theme.dividerColor,
-                                          width: 2,
-                                        ),
-                                      ),
-                                      child: Text(
-                                        'Male',
-                                        textAlign: TextAlign.center,
-                                        style: TextStyle(
-                                          color: _selectedGender == 'Male'
-                                              ? Colors.white
-                                              : theme
-                                                  .textTheme.bodyLarge?.color,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: GestureDetector(
-                                    onTap: () => setState(
-                                        () => _selectedGender = 'Female'),
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                          vertical: 12),
-                                      decoration: BoxDecoration(
-                                        color: _selectedGender == 'Female'
-                                            ? AppColors.primary
-                                            : Colors.transparent,
-                                        borderRadius: BorderRadius.circular(12),
-                                        border: Border.all(
-                                          color: _selectedGender == 'Female'
-                                              ? AppColors.primary
-                                              : theme.dividerColor,
-                                          width: 2,
-                                        ),
-                                      ),
-                                      child: Text(
-                                        'Female',
-                                        textAlign: TextAlign.center,
-                                        style: TextStyle(
-                                          color: _selectedGender == 'Female'
-                                              ? Colors.white
-                                              : theme
-                                                  .textTheme.bodyLarge?.color,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 16),
-                            // DOB and Height in grid
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      _buildLabel('Date of Birth',
-                                          isRequired: true),
-                                      const SizedBox(height: 8),
-                                      InkWell(
-                                        onTap: _selectDate,
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 16,
-                                            vertical: 14,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: theme.cardColor,
-                                            borderRadius:
-                                                BorderRadius.circular(12),
-                                            border: Border.all(
-                                                color: theme.dividerColor),
-                                          ),
-                                          child: Row(
-                                            mainAxisAlignment:
-                                                MainAxisAlignment.spaceBetween,
-                                            children: [
-                                              Text(
-                                                _selectedDate != null
-                                                    ? '${_selectedDate!.day.toString().padLeft(2, '0')}-${_selectedDate!.month.toString().padLeft(2, '0')}-${_selectedDate!.year}'
-                                                    : 'dd-mm-yyyy',
-                                                style: theme
-                                                    .textTheme.bodyMedium
-                                                    ?.copyWith(
-                                                  color: _selectedDate != null
-                                                      ? theme.textTheme
-                                                          .bodyLarge?.color
-                                                      : theme.textTheme
-                                                          .bodySmall?.color
-                                                          ?.withOpacity(0.5),
-                                                ),
-                                              ),
-                                              Icon(
-                                                Icons.calendar_today,
-                                                size: 20,
-                                                color: theme
-                                                    .textTheme.bodySmall?.color,
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: SearchableDropdown(
-                                    label: 'Height',
-                                    value: _selectedHeight,
-                                    options: lookupProvider.heightOptions,
-                                    hint: 'Select height',
-                                    onChanged: (value) {
-                                      setState(() => _selectedHeight = value);
-                                    },
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 16),
-                            // Country and State in grid
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: SearchableDropdown(
-                                    label: 'Country',
-                                    value: _selectedCountryValue,
-                                    options: lookupProvider.countries,
-                                    hint: 'Select country',
-                                    onChanged: _onCountryChanged,
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: SearchableDropdown(
-                                    label: 'State',
-                                    value: _selectedStateValue,
-                                    options: _states,
-                                    enabled: _selectedCountryValue != null,
-                                    hint: _selectedCountryValue == null
-                                        ? 'Select country first'
-                                        : 'Select state',
-                                    onChanged: _onStateChanged,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 16),
-                            // City and Residential Status in grid
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: SearchableDropdown(
-                                    label: 'City',
-                                    value: _selectedCityValue,
-                                    options: _cities,
-                                    enabled: _selectedStateValue != null,
-                                    hint: _selectedStateValue == null
-                                        ? 'Select state first'
-                                        : 'Select city',
-                                    onChanged: _onCityChanged,
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: SearchableDropdown(
-                                    label: 'Residential Status',
-                                    value: _selectedResidenceStatus,
-                                    options: lookupProvider.residentialStatuses,
-                                    hint: 'Select residential status',
-                                    onChanged: (value) {
-                                      setState(() =>
-                                          _selectedResidenceStatus = value);
-                                    },
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 32),
-                      // Back and Next buttons
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          TextButton(
-                            onPressed: () {
-                              context.go('/login');
-                            },
-                            child: const Text('← Back'),
-                          ),
-                          Container(
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(999),
-                              gradient: const LinearGradient(
-                                colors: AppColors.gradientColors,
-                              ),
-                            ),
-                            child: ElevatedButton(
-                              onPressed: _isSubmitting ? null : _handleSubmit,
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: Colors.transparent,
-                                shadowColor: Colors.transparent,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 32,
-                                  vertical: 12,
-                                ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(999),
-                                ),
-                              ),
-                              child: _isSubmitting
-                                  ? const SizedBox(
-                                      height: 20,
-                                      width: 20,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        valueColor:
-                                            AlwaysStoppedAnimation<Color>(
-                                                Colors.white),
-                                      ),
-                                    )
-                                  : const Text(
-                                      'Next',
-                                      style: TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-      ),
+    return OnboardingFrame(
+      step: 1,
+      formKey: _formKey,
+      loading: _isLoading,
+      title: 'Fill in your personal details',
+      subtitle: 'Your date of birth, height and where you live',
+      onBack: () => context.go('/login'),
+      busy: _isSubmitting,
+      onNext: _handleSubmit,
+      children: [
+        OSection(title: 'Basics', children: [
+          const OLabel('Gender', required: true),
+          OChoice(
+            options: const ['Male', 'Female'],
+            value: _selectedGender,
+            onChanged: (v) => setState(() => _selectedGender = v),
+          ),
+          oGap,
+          const OLabel('Date of Birth', required: true),
+          OTapField(
+            text: d == null
+                ? null
+                : '${d.day.toString().padLeft(2, '0')}-${d.month.toString().padLeft(2, '0')}-${d.year}',
+            hint: 'dd-mm-yyyy',
+            onTap: _selectDate,
+          ),
+          oGap,
+          SearchableDropdown(
+            label: 'Height',
+            value: _selectedHeight,
+            options: lookupProvider.heightOptions,
+            hint: 'Select height',
+            onChanged: (value) => setState(() => _selectedHeight = value),
+          ),
+        ]),
+        oGap,
+        OSection(title: 'Where you live', children: [
+          SearchableDropdown(
+            label: 'Country',
+            value: _selectedCountryValue,
+            options: lookupProvider.countries,
+            hint: 'Select country',
+            onChanged: _onCountryChanged,
+          ),
+          oGap,
+          SearchableDropdown(
+            label: 'State',
+            value: _selectedStateValue,
+            options: _states,
+            enabled: _selectedCountryValue != null,
+            hint: _selectedCountryValue == null ? 'Select country first' : 'Select state',
+            onChanged: _onStateChanged,
+          ),
+          oGap,
+          SearchableDropdown(
+            label: 'City',
+            value: _selectedCityValue,
+            options: _cities,
+            enabled: _selectedStateValue != null,
+            hint: _selectedStateValue == null ? 'Select state first' : 'Select city',
+            onChanged: _onCityChanged,
+          ),
+          oGap,
+          SearchableDropdown(
+            label: 'Residential Status',
+            value: _selectedResidenceStatus,
+            options: lookupProvider.residentialStatuses,
+            hint: 'Select residential status',
+            onChanged: (value) => setState(() => _selectedResidenceStatus = value),
+          ),
+        ]),
+      ],
     );
   }
 }

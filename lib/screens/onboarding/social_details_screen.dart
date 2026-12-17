@@ -7,6 +7,8 @@ import '../../services/api_client.dart';
 import '../../theme/colors.dart';
 import '../../models/profile_models.dart';
 import '../../widgets/common/searchable_dropdown.dart';
+import '../../theme/js.dart';
+import 'onboarding_ui.dart';
 
 class SocialDetailsScreen extends StatefulWidget {
   const SocialDetailsScreen({super.key});
@@ -229,70 +231,21 @@ class _SocialDetailsScreenState extends State<SocialDetailsScreen> {
     required List<String> options,
     required Function(String) onChanged,
   }) {
-    final theme = Theme.of(context);
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _buildLabel(label),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: options.map((option) {
-            final isSelected = value == option;
-            return GestureDetector(
-              onTap: () => onChanged(option),
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                decoration: BoxDecoration(
-                  color: isSelected ? AppColors.primary : Colors.transparent,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: isSelected ? AppColors.primary : theme.dividerColor,
-                    width: 2,
-                  ),
-                ),
-                child: Text(
-                  option,
-                  style: TextStyle(
-                    color: isSelected
-                        ? Colors.white
-                        : theme.textTheme.bodyLarge?.color,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 14,
-                  ),
-                ),
-              ),
-            );
-          }).toList(),
+        OLabel(label),
+        OChoice(
+          options: options,
+          value: value,
+          onChanged: (v) => onChanged(v),
         ),
       ],
     );
   }
 
-  Widget _buildLabel(String text, {bool isRequired = false}) {
-    return Text.rich(
-      TextSpan(
-        text: text,
-        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              fontWeight: FontWeight.w500,
-            ),
-        children: isRequired
-            ? [
-                const TextSpan(
-                  text: ' *',
-                  style: TextStyle(color: AppColors.primary),
-                ),
-              ]
-            : null,
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final lookupProvider = Provider.of<LookupProvider>(context);
 
     // Get marital status options
@@ -306,253 +259,131 @@ class _SocialDetailsScreenState extends State<SocialDetailsScreen> {
     // Get caste options (webapp filters by religion on backend)
     final casteOptions = lookupProvider.castes;
 
-    return Scaffold(
-      body: SafeArea(
-        child: _isLoading
-            ? const Center(child: CircularProgressIndicator())
-            : SingleChildScrollView(
-                padding: const EdgeInsets.all(16),
-                child: Form(
-                  key: _formKey,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      // Progress indicator
-                      Container(
-                        height: 2,
-                        decoration: BoxDecoration(
-                          color: theme.dividerColor.withOpacity(0.3),
-                          borderRadius: BorderRadius.circular(1),
-                        ),
-                        child: FractionallySizedBox(
-                          widthFactor: 3 / 7,
-                          alignment: Alignment.centerLeft,
-                          child: Container(
-                            decoration: BoxDecoration(
-                              gradient: const LinearGradient(
-                                colors: AppColors.gradientColors,
-                              ),
-                              borderRadius: BorderRadius.circular(1),
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      // Step indicator
-                      Text(
-                        'STEP 3 OF 7',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: 2,
-                          color: AppColors.primary,
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 8),
-                      // Title
-                      Text(
-                        'Fill in your Social Details',
-                        style: theme.textTheme.headlineSmall?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Provide additional information like your marital status, religion, mother tongue and more.',
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: theme.colorScheme.onSurface.withOpacity(0.7),
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 32),
-                      // Form Section
-                      Container(
-                        padding: const EdgeInsets.all(20),
-                        decoration: BoxDecoration(
-                          color: theme.cardColor,
-                          borderRadius: BorderRadius.circular(24),
-                          border: Border.all(
-                            color: theme.dividerColor.withOpacity(0.5),
-                          ),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            // Marital Status (ToggleGroup)
-                            _buildToggleGroup(
-                              label: 'Marital Status',
-                              value: _selectedMaritalStatus,
-                              options: maritalOptions.isNotEmpty
-                                  ? maritalOptions
-                                  : [
-                                      'Never married',
-                                      'Divorced',
-                                      'Widowed',
-                                      'Annulled',
-                                      'Pending divorce'
-                                    ],
-                              onChanged: (value) {
-                                setState(() => _selectedMaritalStatus = value);
-                              },
-                            ),
-                            const SizedBox(height: 16),
-                            // Mother Tongue (SearchableDropdown)
-                            SearchableDropdown(
-                              label: 'Mother Tongue',
-                              value: _selectedMotherTongue,
-                              options: lookupProvider.motherTongues,
-                              hint: 'Select mother tongue',
-                              onChanged: (value) {
-                                setState(() => _selectedMotherTongue = value);
-                              },
-                            ),
-                            const SizedBox(height: 16),
-                            // Religion (ToggleGroup)
-                            _buildToggleGroup(
-                              label: 'Religion',
-                              value: _selectedReligion,
-                              options: religionOptions.isNotEmpty
-                                  ? religionOptions
-                                  : [
-                                      'Hindu',
-                                      'Muslim',
-                                      'Christian',
-                                      'Sikh',
-                                      'Buddhist',
-                                      'Jain',
-                                      'Parsi',
-                                      'Others'
-                                    ],
-                              onChanged: (value) {
-                                setState(() {
-                                  _selectedReligion = value;
-                                  // Clear caste when religion changes
-                                  _selectedCaste = null;
-                                });
-                              },
-                            ),
-                            const SizedBox(height: 16),
-                            // Cast No Bar checkbox
-                            Row(
-                              children: [
-                                Checkbox(
-                                  value: _castNoBar,
-                                  onChanged: (val) {
-                                    setState(() {
-                                      _castNoBar = val ?? false;
-                                      if (_castNoBar) {
-                                        _selectedCaste = null;
-                                      }
-                                    });
-                                  },
-                                ),
-                                Expanded(
-                                  child: Text(
-                                    'I am open to marry people of any caste',
-                                    style: theme.textTheme.bodyMedium,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            // Caste (only show if castNoBar is false)
-                            if (!_castNoBar) ...[
-                              const SizedBox(height: 16),
-                              SearchableDropdown(
-                                label: 'Caste',
-                                value: _selectedCaste,
-                                options: casteOptions,
-                                hint: 'Select caste',
-                                onChanged: (value) {
-                                  setState(() => _selectedCaste = value);
-                                },
-                              ),
-                            ],
-                            const SizedBox(height: 16),
-                            // Horoscope (SearchableDropdown)
-                            SearchableDropdown(
-                              label: 'Horoscope',
-                              value: _selectedHoroscope,
-                              options: lookupProvider.horoscopes,
-                              hint: 'Select horoscope',
-                              onChanged: (value) {
-                                setState(() => _selectedHoroscope = value);
-                              },
-                            ),
-                            const SizedBox(height: 16),
-                            // Manglik (SearchableDropdown)
-                            SearchableDropdown(
-                              label: 'Manglik',
-                              value: _selectedManglik,
-                              options: lookupProvider.manglik,
-                              hint: 'Select manglik',
-                              onChanged: (value) {
-                                setState(() => _selectedManglik = value);
-                              },
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 32),
-                      // Back and Next buttons
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          TextButton(
-                            onPressed: () {
-                              context.go('/career-details');
-                            },
-                            child: const Text('← Back'),
-                          ),
-                          Container(
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(999),
-                              gradient: const LinearGradient(
-                                colors: AppColors.gradientColors,
-                              ),
-                            ),
-                            child: ElevatedButton(
-                              onPressed: _isSubmitting ? null : _handleSubmit,
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: Colors.transparent,
-                                shadowColor: Colors.transparent,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 32,
-                                  vertical: 12,
-                                ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(999),
-                                ),
-                              ),
-                              child: _isSubmitting
-                                  ? const SizedBox(
-                                      height: 20,
-                                      width: 20,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        valueColor:
-                                            AlwaysStoppedAnimation<Color>(
-                                                Colors.white),
-                                      ),
-                                    )
-                                  : const Text(
-                                      'Next',
-                                      style: TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
+    return OnboardingFrame(
+      step: 3,
+      formKey: _formKey,
+      loading: _isLoading,
+      title: 'Fill in your Social Details',
+      subtitle:
+          'Provide additional information like your marital status, religion, mother tongue and more.',
+      onBack: () => context.go('/career-details'),
+      busy: _isSubmitting,
+      onNext: _handleSubmit,
+      children: [
+        OSection(title: 'Social details', children: [
+          // Marital Status
+          _buildToggleGroup(
+            label: 'Marital Status',
+            value: _selectedMaritalStatus,
+            options: maritalOptions.isNotEmpty
+                ? maritalOptions
+                : [
+                    'Never married',
+                    'Divorced',
+                    'Widowed',
+                    'Annulled',
+                    'Pending divorce'
+                  ],
+            onChanged: (value) {
+              setState(() => _selectedMaritalStatus = value);
+            },
+          ),
+          oGap,
+          // Mother Tongue
+          SearchableDropdown(
+            label: 'Mother Tongue',
+            value: _selectedMotherTongue,
+            options: lookupProvider.motherTongues,
+            hint: 'Select mother tongue',
+            onChanged: (value) {
+              setState(() => _selectedMotherTongue = value);
+            },
+          ),
+          oGap,
+          // Religion
+          _buildToggleGroup(
+            label: 'Religion',
+            value: _selectedReligion,
+            options: religionOptions.isNotEmpty
+                ? religionOptions
+                : [
+                    'Hindu',
+                    'Muslim',
+                    'Christian',
+                    'Sikh',
+                    'Buddhist',
+                    'Jain',
+                    'Parsi',
+                    'Others'
+                  ],
+            onChanged: (value) {
+              setState(() {
+                _selectedReligion = value;
+                // Clear caste when religion changes
+                _selectedCaste = null;
+              });
+            },
+          ),
+          oGap,
+          // Cast No Bar checkbox
+          Row(
+            children: [
+              Checkbox(
+                value: _castNoBar,
+                onChanged: (val) {
+                  setState(() {
+                    _castNoBar = val ?? false;
+                    if (_castNoBar) {
+                      _selectedCaste = null;
+                    }
+                  });
+                },
+              ),
+              const Expanded(
+                child: Text(
+                  'I am open to marry people of any caste',
+                  style: TextStyle(fontSize: 15, color: Js.ink),
                 ),
               ),
-      ),
+            ],
+          ),
+          // Caste (only show if castNoBar is false)
+          if (!_castNoBar) ...[
+            oGap,
+            SearchableDropdown(
+              label: 'Caste',
+              value: _selectedCaste,
+              options: casteOptions,
+              hint: 'Select caste',
+              onChanged: (value) {
+                setState(() => _selectedCaste = value);
+              },
+            ),
+          ],
+        ]),
+        oGap,
+        OSection(title: 'Horoscope', children: [
+          SearchableDropdown(
+            label: 'Horoscope',
+            value: _selectedHoroscope,
+            options: lookupProvider.horoscopes,
+            hint: 'Select horoscope',
+            onChanged: (value) {
+              setState(() => _selectedHoroscope = value);
+            },
+          ),
+          oGap,
+          SearchableDropdown(
+            label: 'Manglik',
+            value: _selectedManglik,
+            options: lookupProvider.manglik,
+            hint: 'Select manglik',
+            onChanged: (value) {
+              setState(() => _selectedManglik = value);
+            },
+          ),
+        ]),
+      ],
     );
   }
 }

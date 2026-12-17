@@ -1,20 +1,21 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-import '../../theme/colors.dart';
+import '../../theme/js.dart';
+import '../../member/widgets/js_form.dart';
 import '../../services/profile_service.dart';
 import '../../providers/lookup_provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../config/api_config.dart';
 import '../../utils/profile_utils.dart';
-import '../../widgets/common/header_widget.dart';
-import '../../widgets/common/bottom_navigation_widget.dart';
 import '../../models/profile_models.dart';
+import '../../member/widgets/photo_flow.dart';
 
+/// My Profile / Edit Profile, laid out like the reference app's own-profile page:
+/// photo with "Add photos", a completion card, then one white card per section with
+/// a pencil that opens the section editor.
 class EditProfileScreen extends StatefulWidget {
   const EditProfileScreen({super.key});
 
@@ -22,9 +23,52 @@ class EditProfileScreen extends StatefulWidget {
   State<EditProfileScreen> createState() => _EditProfileScreenState();
 }
 
+// Sizes and colours measured on the reference screens (1px = 1dp at 900px tall).
+const _labelStyle = TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Color(0xFF3A4150), height: 1.3);
+const _valueStyle = TextStyle(fontSize: 15, color: Color(0xFF555B66), height: 1.4);
+const _missingStyle = TextStyle(fontSize: 15, color: Js.red, height: 1.4);
+const _factStyle = TextStyle(fontSize: 14.5, color: Color(0xFF3A4150), height: 1.3);
+const _factMissingStyle = TextStyle(fontSize: 14.5, color: Js.red, height: 1.3);
+const _iconColor = Color(0xFF2E3A4F);
+const _notFilled = 'Not Filled';
+
+/// One value in a row; [missing] values are shown in red and count as empty.
+class _Part {
+  final String text;
+  final bool missing;
+  const _Part(this.text, {this.missing = false});
+}
+
+/// A label with one or more lines of values under it.
+class _Item {
+  final String? label;
+  final List<List<_Part>> lines;
+  final Widget? trailing;
+  const _Item(this.label, this.lines, {this.trailing});
+
+  Iterable<_Part> get parts => lines.expand((l) => l);
+}
+
+class _Sec {
+  final String title;
+  final IconData icon;
+  final String route;
+  final GlobalKey key;
+  final List<_Item> items;
+  final List<_Part> facts;
+  const _Sec(this.title, this.icon, this.route, this.key, this.items, {this.facts = const []});
+
+  Iterable<_Part> get parts => [...facts, ...items.expand((i) => i.parts)];
+  bool get hasEmpty => parts.any((p) => p.missing);
+}
+
 class _EditProfileScreenState extends State<EditProfileScreen> {
   final ProfileService _profileService = ProfileService();
-  final ImagePicker _imagePicker = ImagePicker();
+  final ScrollController _scroll = ScrollController();
+  final GlobalKey _photosKey = GlobalKey();
+  final Map<String, GlobalKey> _secKeys = {};
+  bool _didDeepLink = false;
+
   bool _isLoading = true;
   Map<String, dynamic>? _profileData;
   String? _error;
@@ -47,9 +91,21 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     _loadProfile();
   }
 
-  Future<void> _loadProfile() async {
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  /// [silent] keeps the page on screen while it reloads (after an edit page).
+  Future<void> _loadProfile({bool silent = false}) async {
     try {
-      setState(() => _isLoading = true);
+      if (!silent) {
+        setState(() {
+          _isLoading = true;
+          _error = null;
+        });
+      }
       final lookupProvider =
           Provider.of<LookupProvider>(context, listen: false);
       await lookupProvider.loadLookupData();
@@ -107,20 +163,24 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           }
         }
 
+        if (!mounted) return;
         setState(() {
           _profileData = data;
+          _error = null;
           _countryLabel = countryLabel;
           _stateLabel = stateLabel;
           _cityLabel = cityLabel;
           _isLoading = false;
         });
       } else {
+        if (!mounted) return;
         setState(() {
           _error = 'Failed to load profile';
           _isLoading = false;
         });
       }
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _error = e.toString();
         _isLoading = false;
@@ -130,14 +190,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
   Future<void> _pickImage() async {
     try {
-      final XFile? image = await _imagePicker.pickImage(
-        source: ImageSource.gallery,
-        imageQuality: 85,
-      );
-      if (image != null) {
+      final file = await pickProfilePhoto(context);
+      if (file != null) {
         setState(() {
-          _selectedFile = File(image.path);
-          _uploadPreview = image.path;
+          _selectedFile = file;
+          _uploadPreview = file.path;
           _uploadError = null;
         });
       }
@@ -163,31 +220,20 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       await _profileService.uploadProfileImage(_selectedFile!.path,
           primary: true);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Profile picture uploaded successfully!'),
-            backgroundColor: Colors.green,
-          ),
-        );
+        jsToast(context, 'Profile picture uploaded successfully!');
         setState(() {
           _uploadModalOpen = false;
           _selectedFile = null;
           _uploadPreview = null;
         });
-        await _loadProfile();
+        await _loadProfile(silent: true);
       }
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _uploadError = e.toString().replaceAll('Exception: ', '');
       });
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(_uploadError ?? 'Failed to upload image'),
-            backgroundColor: AppColors.error,
-          ),
-        );
-      }
+      jsToast(context, _uploadError ?? 'Failed to upload image');
     } finally {
       if (mounted) {
         setState(() => _uploadingImage = false);
@@ -200,22 +246,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     try {
       await _profileService.uploadProfileImage(file.path, primary: false);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Photo uploaded successfully!'),
-            backgroundColor: Colors.green,
-          ),
-        );
-        await _loadProfile();
+        jsToast(context, 'Photo uploaded successfully!');
+        await _loadProfile(silent: true);
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Failed to upload photo: ${e.toString()}'),
-            backgroundColor: AppColors.error,
-          ),
-        );
+        jsToast(context, 'Failed to upload photo: ${e.toString()}');
       }
     } finally {
       if (mounted) {
@@ -228,16 +264,20 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Delete Photo'),
-        content: const Text('Are you sure you want to delete this photo?'),
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        title: const Text('Delete Photo',
+            style: TextStyle(fontSize: 19, fontWeight: FontWeight.w600, color: Js.ink)),
+        content: const Text('Are you sure you want to delete this photo?', style: Js.body),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
+            child: const Text('CANCEL', style: TextStyle(color: Js.muted, fontWeight: FontWeight.w600)),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Delete', style: TextStyle(color: Colors.red)),
+            child: const Text('DELETE', style: TextStyle(color: Js.red, fontWeight: FontWeight.w600)),
           ),
         ],
       ),
@@ -249,22 +289,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     try {
       await _profileService.deleteProfilePic(photoId);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Photo deleted successfully!'),
-            backgroundColor: Colors.green,
-          ),
-        );
-        await _loadProfile();
+        jsToast(context, 'Photo deleted successfully!');
+        await _loadProfile(silent: true);
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Failed to delete photo: ${e.toString()}'),
-            backgroundColor: AppColors.error,
-          ),
-        );
+        jsToast(context, 'Failed to delete photo: ${e.toString()}');
       }
     } finally {
       if (mounted) {
@@ -275,24 +305,16 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
   Future<void> _handlePhotoFileSelect() async {
     try {
-      final XFile? image = await _imagePicker.pickImage(
-        source: ImageSource.gallery,
-        imageQuality: 85,
-      );
-      if (image != null) {
-        await _uploadAdditionalPhoto(File(image.path));
-      }
+      final file = await pickProfilePhoto(context);
+      if (file != null) await _uploadAdditionalPhoto(file);
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Failed to pick image: ${e.toString()}'),
-            backgroundColor: AppColors.error,
-          ),
-        );
+        jsToast(context, 'Failed to pick image: ${e.toString()}');
       }
     }
   }
+
+  // ---------------------------------------------------------------- formatting
 
   String _formatHeight(dynamic height) {
     if (height == null) return '';
@@ -300,15 +322,18 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     if (inches == 0) return '';
     final feet = inches ~/ 12;
     final remainingInches = inches % 12;
-    final meters = (inches * 0.0254).toStringAsFixed(2);
-    return "$feet'$remainingInches\"($meters mts)";
+    return "$feet' $remainingInches\"";
   }
+
+  static const _months = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+  ];
 
   String _formatDate(String? dateString) {
     if (dateString == null || dateString.isEmpty) return '';
     try {
       final date = DateTime.parse(dateString);
-      return '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+      return '${date.day} ${_months[date.month - 1]} ${date.year}';
     } catch (_) {
       return dateString;
     }
@@ -340,7 +365,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   }
 
   String _formatGender(dynamic gender) {
-    if (gender == null) return 'Not Filled';
+    if (gender == null) return _notFilled;
     final genderMap = {
       'm': 'Male',
       'f': 'Female',
@@ -350,34 +375,18 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     return genderMap[gender.toString().toLowerCase()] ?? gender.toString();
   }
 
-  int? _calculateAge(String? dob) {
-    if (dob == null || dob.isEmpty) return null;
-    try {
-      final birthDate = DateTime.parse(dob);
-      final today = DateTime.now();
-      int age = today.year - birthDate.year;
-      final monthDiff = today.month - birthDate.month;
-      if (monthDiff < 0 || (monthDiff == 0 && today.day < birthDate.day)) {
-        age--;
-      }
-      return age;
-    } catch (_) {
-      return null;
-    }
-  }
-
   String _getLabel(BuildContext context, String lookupKey, dynamic value) {
-    if (value == null) return 'Not Filled';
+    if (value == null) return _notFilled;
     final lookupProvider = Provider.of<LookupProvider>(context, listen: false);
     final label = lookupProvider.getLabelFromValue(lookupKey, value);
-    return label ?? 'Not Filled';
+    return label ?? _notFilled;
   }
 
   String _formatArray(dynamic value, BuildContext context, String lookupKey) {
-    if (value == null) return 'Not Filled';
+    if (value == null) return _notFilled;
 
     if (value is List) {
-      if (value.isEmpty) return 'Not Filled';
+      if (value.isEmpty) return _notFilled;
 
       final lookupProvider =
           Provider.of<LookupProvider>(context, listen: false);
@@ -389,10 +398,32 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           .where((label) => label.isNotEmpty)
           .toList();
 
-      return labels.isEmpty ? 'Not Filled' : labels.join(', ');
+      return labels.isEmpty ? _notFilled : labels.join(', ');
     }
 
     return value.toString();
+  }
+
+  /// The text, or null when there is nothing to show.
+  String? _v(dynamic value) {
+    if (value == null) return null;
+    final s = value.toString().trim();
+    if (s.isEmpty || s == _notFilled || s == 'null') return null;
+    return s;
+  }
+
+  /// A row with one value, "Not Filled" in red when empty.
+  _Item _row(String label, dynamic value, {Widget? trailing}) {
+    final s = _v(value);
+    return _Item(label, [
+      [s == null ? const _Part(_notFilled, missing: true) : _Part(s)]
+    ], trailing: s == null ? null : trailing);
+  }
+
+  /// A value or a red "Name?" prompt, for rows with several values.
+  _Part _p(dynamic value, String missingLabel, {String prefix = ''}) {
+    final s = _v(value);
+    return s == null ? _Part('$missingLabel?', missing: true) : _Part('$prefix$s');
   }
 
   String? _getProfileImageUrl() {
@@ -428,141 +459,394 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         misc?['heartsId']?.toString();
   }
 
-  Widget _buildProfilePictureSection({
-    required String profileId,
-    required String profileName,
-    required String displayAge,
-    required String? profileImageUrl,
-    required String gender,
-  }) {
-    return Container(
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: Colors.grey.shade200),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.grey.withOpacity(0.1),
-            spreadRadius: 1,
-            blurRadius: 4,
-            offset: const Offset(0, 2),
+  // ---------------------------------------------------------------- navigation
+
+  GlobalKey _keyFor(String id) => _secKeys.putIfAbsent(id, () => GlobalKey());
+
+  void _scrollTo(GlobalKey key) {
+    final ctx = key.currentContext;
+    if (ctx == null) return;
+    Scrollable.ensureVisible(ctx,
+        duration: const Duration(milliseconds: 350), curve: Curves.easeOut, alignment: 0.02);
+  }
+
+  Future<void> _openEdit(String route) async {
+    await context.push(route);
+    if (mounted) await _loadProfile(silent: true);
+  }
+
+  void _back() => context.canPop() ? context.pop() : context.go('/');
+
+  String? _sectionParam() {
+    try {
+      return GoRouterState.of(context).uri.queryParameters['section'];
+    } catch (_) {
+      return null;
+    }
+  }
+
+  void _maybeDeepLink() {
+    if (_didDeepLink) return;
+    _didDeepLink = true;
+    if (_sectionParam() == 'photos') {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _scrollTo(_photosKey));
+    }
+  }
+
+  void _addPhotos(List<dynamic> profilePics) {
+    if (_uploadingPhotoId != null) return;
+    if (profilePics.isEmpty) {
+      setState(() => _uploadModalOpen = true);
+    } else {
+      _handlePhotoFileSelect();
+    }
+  }
+
+  // ---------------------------------------------------------------- sections
+
+  List<_Sec> _sections(BuildContext context) {
+    final basic = _profileData!['basic'] as Map<String, dynamic>? ?? {};
+    final critical = _profileData!['critical'] as Map<String, dynamic>? ?? {};
+    final about = _profileData!['about'] as Map<String, dynamic>? ?? {};
+    final education = _profileData!['education'] as Map<String, dynamic>? ?? {};
+    final career = _profileData!['career'] as Map<String, dynamic>? ?? {};
+    final family = _profileData!['family'] as Map<String, dynamic>? ?? {};
+    final contact = _profileData!['contact'] as Map<String, dynamic>? ?? {};
+    final horoscope = _profileData!['horoscope'] as Map<String, dynamic>? ?? {};
+    final lifestyle =
+        _profileData!['lifeStyleData'] as Map<String, dynamic>? ?? {};
+    final misc = _profileData!['miscellaneous'] as Map<String, dynamic>? ?? {};
+
+    final name = _v(basic['name']);
+
+    // Basic: short facts in two columns (left, right, left, right ...).
+    final facts = <_Part>[
+      if (name == null) const _Part('Name?', missing: true),
+      _p(_getLabel(context, 'religion', basic['religion']), 'Religion'),
+      _p(_formatIncome(basic['income']), 'Income'),
+      _p(_formatHeight(basic['height']), 'Height'),
+      _p(_getLabel(context, 'motherTongue', basic['motherTongue']), 'Mother tongue'),
+      _p(_getLabel(context, 'casts', basic['cast']), 'Caste'),
+      _p(_formatGender(basic['gender']), 'Gender'),
+      _p(_v(_cityLabel) ?? _getLabel(context, 'city', basic['city'] ?? misc['city']), 'City'),
+      _p(_v(_stateLabel) ?? _getLabel(context, 'state', basic['state'] ?? misc['state']), 'State'),
+      _p(_v(_countryLabel) ?? _getLabel(context, 'country', basic['country'] ?? misc['country']), 'Country'),
+      _p(_getLabel(context, 'residentialStatus', basic['residentialStatus']), 'Residential status'),
+      _p(_getLabel(context, 'maritalStatus', critical['maritalStatus']), 'Marital status'),
+      _p(_formatDate(critical['dob']?.toString()), 'Date of birth'),
+    ];
+
+    // Brothers / sisters: "1 brother of which married 1"
+    List<_Part> sibling(dynamic count, dynamic married, String one, String many) {
+      final n = int.tryParse('${count ?? ''}');
+      if (n == null) return [_Part('${many[0].toUpperCase()}${many.substring(1)}?', missing: true)];
+      final m = int.tryParse('${married ?? ''}');
+      final word = n == 1 ? one : many;
+      final tail = (n > 0 && m != null) ? ' of which married $m' : '';
+      return [_Part('$n $word$tail')];
+    }
+
+    return [
+      _Sec(name ?? 'Basic details', Icons.person_outline, '/edit-profile-basic', _keyFor('basic'), const [],
+          facts: facts),
+      _Sec('About Me', Icons.person_outline, '/edit-about', _keyFor('about'), [
+        _Item(null, [
+          [_v(about['description'] ?? about['aboutYourself']) == null
+              ? const _Part(_notFilled, missing: true)
+              : _Part(_v(about['description'] ?? about['aboutYourself'])!)]
+        ]),
+        _row('Profile Managed By', _getLabel(context, 'managedBy', about['managedBy'])),
+        _row('Body Type', _getLabel(context, 'bodyType', about['bodyType'])),
+        _Item('Special Cases', [
+          [
+            _p(_getLabel(context, 'disability', about['disability']), 'Challenged', prefix: 'Challenged - '),
+            _p(_getLabel(context, 'thalassemia', about['thalassemia']), 'Thalassemia', prefix: 'Thalassemia - '),
+            _p(_formatYesNo(about['hivPositive']), 'HIV+', prefix: 'HIV+ - '),
+          ]
+        ]),
+      ]),
+      _Sec('Education', Icons.school_outlined, '/edit-education', _keyFor('education'), [
+        _row('About My Education', education['aboutEducation']),
+        _row('Highest Degree', _getLabel(context, 'qualification', education['qualification'])),
+        _row('Under Graduation', education['otherUGDegree']),
+        _row('School', education['school']),
+      ]),
+      _Sec('Career', Icons.work_outline, '/edit-career', _keyFor('career'), [
+        _row('About My Career', career['aboutMyCareer']),
+        _row('Employed In', _getLabel(context, 'employed_in', career['employed_in'])),
+        _Item('Occupation', [
+          [_v(_getLabel(context, 'occupation', career['occupation'])) == null
+              ? const _Part(_notFilled, missing: true)
+              : _Part(_getLabel(context, 'occupation', career['occupation']))],
+          [_p(career['organisationName'], 'Organisation Name')],
+        ]),
+        _row('Interested in settling abroad?',
+            _getLabel(context, 'interestedInSettlingAbroad', career['interestedInSettlingAbroad'])),
+      ]),
+      _Sec('Family', Icons.groups_outlined, '/edit-family', _keyFor('family'), [
+        _row('About My Family', family['aboutMyFamily'] ?? family['aboutFamily']),
+        _Item('Family Background', [
+          [
+            _p(_getLabel(context, 'familyValues', family['familyValues']), 'Family Values'),
+            _p(_getLabel(context, 'familyType', family['familyType']), 'Family Type'),
+            _p(_getLabel(context, 'familyStatus', family['familyStatus']), 'Family Status'),
+          ]
+        ]),
+        _row('Family Income', _formatIncome(family['familyIncome'])),
+        _row('Father is', _getLabel(context, 'occupation', family['fatherOccupation'])),
+        _row('Mother is', _getLabel(context, 'occupation', family['motherOccupation'])),
+        _Item('Brother/Sister', [
+          sibling(family['brothers'], family['marriedBrothers'], 'brother', 'brothers'),
+          sibling(family['sisters'], family['marriedSisters'], 'sister', 'sisters'),
+        ]),
+        _row('Gothra', family['gothra']),
+        _row('Living With Parents?', _formatYesNo(family['livingWithParents'])),
+        _row('Family based out of',
+            _getLabel(context, 'country', family['familyBasedOutOf'] ?? misc['country'])),
+      ]),
+      _Sec('Contact Details', Icons.phone_outlined, '/edit-contact', _keyFor('contact'), [
+        _row('Mobile no.', contact['phoneNumber'],
+            trailing: const Text('VERIFIED',
+                style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: Js.green))),
+        _row('Email ID', contact['email']),
+        _row('Alt. Mobile no.', contact['altMobileNumber'] ?? contact['alternateMobileNo']),
+        _row('Alternate Email ID', contact['alternateEmail'] ?? contact['alternateEmailId']),
+        _row('Landline no.', contact['landline']),
+      ]),
+      _Sec('Horoscope', Icons.auto_awesome_outlined, '/edit-horoscope', _keyFor('horoscope'), [
+        _row(
+            'Place of Birth',
+            [
+              _getLabel(context, 'city', horoscope['cityOfBirth']),
+              _getLabel(context, 'state', horoscope['stateOfBirth']),
+              _getLabel(context, 'country', horoscope['countryOfBirth']),
+            ].where((s) => s != _notFilled && s.isNotEmpty).join(', ')),
+        _row('Time of Birth', horoscope['timeOfBirth']),
+        _Item('More About Horoscope', [
+          [_p(_getLabel(context, 'rashi', horoscope['rashi']), 'Rashi/Moon Sign', prefix: 'Rashi/Moon Sign - ')],
+          [_p(_getLabel(context, 'nakshatra', horoscope['nakshatra']), 'Nakshatra', prefix: 'Nakshatra - ')],
+          [_p(_getLabel(context, 'manglik', horoscope['manglik']), 'Manglik Status', prefix: 'Manglik Status - ')],
+        ]),
+        _row('Horoscope', _getLabel(context, 'horoscopes', horoscope['horoscope'])),
+      ]),
+      _Sec('Lifestyle', Icons.restaurant_outlined, '/edit-lifestyle', _keyFor('lifestyle'), [
+        _Item('Habits', [
+          [
+            _p(_getLabel(context, 'dietaryHabits', lifestyle['dietaryHabits']), 'Diet'),
+            _p(_getLabel(context, 'smokingHabits', lifestyle['smokingHabits']), 'Smoking'),
+            _p(_getLabel(context, 'drinkingHabits', lifestyle['drinkingHabits']), 'Drinking'),
+          ]
+        ]),
+        _Item('Assets', [
+          [
+            _p(_formatYesNo(lifestyle['ownAHouse']), 'Own a house', prefix: 'Own a house - '),
+            _p(_formatYesNo(lifestyle['ownACar']), 'Own a car', prefix: 'Own a car - '),
+            _p(_formatYesNo(lifestyle['openToPets']), 'Open to pets', prefix: 'Open to pets - '),
+          ]
+        ]),
+        _row('Languages known', _formatArray(lifestyle['languages'], context, 'languages')),
+        _row('Hobbies', _formatArray(lifestyle['hobbies'], context, 'hobbies')),
+        _row('Interests', _formatArray(lifestyle['interest'], context, 'interests')),
+        _row('Food I cook', lifestyle['foodICook']),
+        _row('Favourite Music', _formatArray(lifestyle['favMusic'], context, 'music')),
+        _row('Favourite Read', lifestyle['favRead']),
+        _row('Favourite books', _formatArray(lifestyle['books'], context, 'books')),
+        _row('Dress style', _formatArray(lifestyle['dress'], context, 'dressStyle')),
+        _row('Sports', _formatArray(lifestyle['sports'], context, 'sports')),
+        _row('Favourite Cuisine', _formatArray(lifestyle['cuisine'], context, 'cuisines')),
+        _row('Favourite Movies', lifestyle['movies']),
+        _row('Favourite TV shows', lifestyle['favTVShow']),
+        _row('Vacation Destination', lifestyle['vacayDestination']),
+      ]),
+    ];
+  }
+
+  // ---------------------------------------------------------------- widgets
+
+  Widget _photoImage(String? url, String gender, double size) {
+    final placeholder = Image.asset(getGenderPlaceholder(gender), fit: BoxFit.cover, width: size, height: size);
+    if (url == null || url.isEmpty) return placeholder;
+    return CachedNetworkImage(
+      imageUrl: url,
+      fit: BoxFit.cover,
+      width: size,
+      height: size,
+      placeholder: (context, url) => placeholder,
+      errorWidget: (context, url, error) {
+        debugPrint('Image load error: $error for URL: $url');
+        return placeholder;
+      },
+    );
+  }
+
+  Widget _bullet(String text) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 3),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 5,
+            height: 5,
+            margin: const EdgeInsets.only(top: 8, right: 7),
+            decoration: const BoxDecoration(color: Color(0xFFC4C8CF), shape: BoxShape.circle),
+          ),
+          Flexible(
+            child: Text(text, style: const TextStyle(fontSize: 14.5, color: Color(0xFF4A5060), height: 1.35)),
           ),
         ],
       ),
-      child: Row(
+    );
+  }
+
+  Widget _buildPhotoHeader(String? imageUrl, String gender, List<dynamic> profilePics) {
+    final busy = _uploadingPhotoId != null;
+    return Container(
+      width: double.infinity,
+      color: Colors.white,
+      padding: const EdgeInsets.fromLTRB(16, 34, 16, 20),
+      child: Column(
         children: [
-          Stack(
-            children: [
-              Container(
-                width: 128,
-                height: 128,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.grey[200],
-                ),
-                child: ClipOval(
-                  child: profileImageUrl != null && profileImageUrl.isNotEmpty
-                      ? CachedNetworkImage(
-                          imageUrl: profileImageUrl,
-                          fit: BoxFit.cover,
-                          width: 128,
-                          height: 128,
-                          placeholder: (context, url) => Image.asset(
-                            getGenderPlaceholder(gender),
-                            fit: BoxFit.cover,
-                            width: 128,
-                            height: 128,
-                          ),
-                          errorWidget: (context, url, error) {
-                            // Log error for debugging
-                            debugPrint(
-                                'Image load error: $error for URL: $url');
-                            return Image.asset(
-                              getGenderPlaceholder(gender),
-                              fit: BoxFit.cover,
-                              width: 128,
-                              height: 128,
-                            );
-                          },
-                        )
-                      : Image.asset(
-                          getGenderPlaceholder(gender),
-                          fit: BoxFit.cover,
-                          width: 128,
-                          height: 128,
-                        ),
-                ),
-              ),
-              Positioned(
-                bottom: 0,
-                right: 0,
-                child: GestureDetector(
+          SizedBox(
+            width: 130,
+            height: 122,
+            child: Stack(
+              clipBehavior: Clip.none,
+              alignment: Alignment.topCenter,
+              children: [
+                GestureDetector(
                   onTap: () => setState(() => _uploadModalOpen = true),
                   child: Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: const BoxDecoration(
-                      color: AppColors.primary,
-                      shape: BoxShape.circle,
+                    width: 118,
+                    height: 118,
+                    decoration: const BoxDecoration(shape: BoxShape.circle, color: Js.greyBg),
+                    child: ClipOval(child: _photoImage(imageUrl, gender, 118)),
+                  ),
+                ),
+                if (profilePics.isNotEmpty)
+                  Positioned(
+                    top: 6,
+                    right: 6,
+                    child: Container(
+                      constraints: const BoxConstraints(minWidth: 22),
+                      height: 22,
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: Js.red,
+                        borderRadius: BorderRadius.circular(11),
+                        border: Border.all(color: Colors.white, width: 1.5),
+                      ),
+                      child: Text('${profilePics.length}',
+                          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Colors.white)),
                     ),
-                    child: const Icon(
-                      Icons.edit,
-                      color: Colors.white,
-                      size: 16,
+                  ),
+                Positioned(
+                  bottom: 0,
+                  child: SizedBox(
+                    height: 32,
+                    child: FilledButton(
+                      onPressed: busy ? null : () => _addPhotos(profilePics),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: Js.red,
+                        disabledBackgroundColor: Js.red.withValues(alpha: 0.7),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        minimumSize: const Size(0, 32),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      ),
+                      child: busy
+                          ? const SizedBox(
+                              width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                          : const Text('Add photos',
+                              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Colors.white)),
                     ),
                   ),
                 ),
-              ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _bullet('Profile with photo gives 10 times better response'),
+              _bullet('Add quality photos, your photos are safe with us'),
             ],
           ),
-          const SizedBox(width: 16),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCompletionCard(int percent, _Sec? firstEmpty, bool needsPhoto) {
+    final done = percent >= 100;
+    return Container(
+      margin: const EdgeInsets.fromLTRB(10, 26, 10, 10),
+      padding: const EdgeInsets.fromLTRB(16, 16, 14, 16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(2),
+        border: Border.all(color: Js.red.withValues(alpha: 0.35)),
+        boxShadow: const [BoxShadow(color: Color(0x14000000), blurRadius: 3, offset: Offset(0, 1))],
+      ),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 62,
+            height: 62,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                SizedBox(
+                  width: 62,
+                  height: 62,
+                  child: CircularProgressIndicator(
+                    value: percent / 100,
+                    strokeWidth: 5,
+                    color: Js.red,
+                    backgroundColor: const Color(0xFFECEDF1),
+                  ),
+                ),
+                Text('$percent%', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Js.ink)),
+              ],
+            ),
+          ),
+          const SizedBox(width: 18),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  profileId,
-                  style: const TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.black87,
-                  ),
+                  done
+                      ? 'Your profile is complete. Great job!'
+                      : 'Add a few more details to make your profile rich!',
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Color(0xFF2E3442), height: 1.3),
                 ),
-                if (profileName.isNotEmpty) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    profileName,
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w500,
-                      color: Colors.black87,
-                    ),
-                  ),
-                ],
-                if (displayAge.isNotEmpty) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    displayAge,
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: Colors.grey[600],
-                    ),
-                  ),
-                ],
-                // Location display
-                if (_cityLabel != null ||
-                    _stateLabel != null ||
-                    _countryLabel != null) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    [
-                      _cityLabel,
-                      _stateLabel,
-                      _countryLabel,
-                    ].where((s) => s != null && s.isNotEmpty).join(', '),
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: Colors.grey[600],
+                if (!done) ...[
+                  const SizedBox(height: 8),
+                  InkWell(
+                    onTap: () {
+                      if (firstEmpty != null) {
+                        _scrollTo(firstEmpty.key);
+                      } else if (needsPhoto) {
+                        _scrollTo(_photosKey);
+                      }
+                    },
+                    child: const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 4),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text('Complete your profile',
+                              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Js.red)),
+                          SizedBox(width: 14),
+                          Icon(Icons.arrow_forward, size: 18, color: Js.red),
+                        ],
+                      ),
                     ),
                   ),
                 ],
@@ -574,91 +858,174 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     );
   }
 
-  Widget _buildPhotoGallerySection(
-      List<dynamic> profilePics, String clientId, String gender) {
+  Widget _card({
+    Key? key,
+    required String title,
+    required IconData icon,
+    required Widget body,
+    required VoidCallback? onAction,
+    IconData actionIcon = Icons.edit_square,
+    String? actionTooltip,
+  }) {
     return Container(
-      padding: const EdgeInsets.all(24),
+      key: key,
+      width: double.infinity,
+      margin: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+      padding: const EdgeInsets.fromLTRB(14, 10, 4, 4),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: Colors.grey.shade200),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.grey.withOpacity(0.1),
-            spreadRadius: 1,
-            blurRadius: 4,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        borderRadius: BorderRadius.circular(4),
+        boxShadow: const [BoxShadow(color: Color(0x22000000), blurRadius: 3, offset: Offset(0, 1))],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Photos',
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w600,
-              color: Colors.black87,
-            ),
+          Row(
+            children: [
+              Icon(icon, size: 22, color: _iconColor),
+              const SizedBox(width: 17),
+              Expanded(
+                child: Text(title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w500, color: Js.ink)),
+              ),
+              IconButton(
+                tooltip: actionTooltip ?? 'Edit $title',
+                onPressed: onAction,
+                icon: Icon(actionIcon, size: 26, color: const Color(0xFF4B5563)),
+              ),
+            ],
           ),
-          const SizedBox(height: 16),
-          profilePics.isEmpty
-              ? _buildEmptyPhotoGallery(gender)
-              : _buildPhotoGrid(profilePics, clientId, gender),
+          const SizedBox(height: 4),
+          Padding(padding: const EdgeInsets.only(right: 10), child: body),
         ],
       ),
     );
   }
 
-  Widget _buildEmptyPhotoGallery(String gender) {
-    return GridView.count(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      crossAxisCount: 3,
-      crossAxisSpacing: 12,
-      mainAxisSpacing: 12,
-      children: [
-        Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-                color: Colors.grey.shade300, style: BorderStyle.solid),
-            color: Colors.grey.shade50,
+  Widget _line(List<_Part> parts, {TextStyle value = _valueStyle, TextStyle missing = _missingStyle}) {
+    final spans = <TextSpan>[];
+    for (var i = 0; i < parts.length; i++) {
+      if (i > 0) spans.add(TextSpan(text: ', ', style: value));
+      spans.add(TextSpan(text: parts[i].text, style: parts[i].missing ? missing : value));
+    }
+    return Text.rich(TextSpan(children: spans));
+  }
+
+  Widget _sectionBody(_Sec sec) {
+    if (sec.facts.isNotEmpty) {
+      final rows = <Widget>[];
+      for (var i = 0; i < sec.facts.length; i += 2) {
+        final right = i + 1 < sec.facts.length ? sec.facts[i + 1] : null;
+        rows.add(Padding(
+          padding: const EdgeInsets.only(bottom: 4),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: _line([sec.facts[i]], value: _factStyle, missing: _factMissingStyle)),
+              const SizedBox(width: 12),
+              Expanded(
+                  child: right == null
+                      ? const SizedBox.shrink()
+                      : _line([right], value: _factStyle, missing: _factMissingStyle)),
+            ],
           ),
-          child: Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
+        ));
+      }
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: rows),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final item in sec.items)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 18),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                Image.asset(
-                  getGenderPlaceholder(gender),
-                  width: 48,
-                  height: 48,
-                  opacity: const AlwaysStoppedAnimation(0.5),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (item.label != null) ...[
+                        Text(item.label!, style: _labelStyle),
+                        const SizedBox(height: 4),
+                      ],
+                      for (final l in item.lines) _line(l),
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 8),
-                Text(
-                  'No photos yet',
-                  style: TextStyle(fontSize: 12, color: Colors.grey[600]),
-                ),
+                if (item.trailing != null) ...[const SizedBox(width: 10), item.trailing!],
               ],
             ),
           ),
-        ),
-        _buildAddPhotoButton(),
       ],
     );
   }
 
-  Widget _buildPhotoGrid(
-      List<dynamic> profilePics, String clientId, String gender) {
+  Widget _buildPhotosCard(List<dynamic> profilePics, String clientId, String gender) {
+    return _card(
+      key: _photosKey,
+      title: 'Photos',
+      icon: Icons.photo_library_outlined,
+      actionIcon: Icons.add_a_photo_outlined,
+      actionTooltip: 'Add photo',
+      onAction: _uploadingPhotoId != null ? null : _handlePhotoFileSelect,
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            profilePics.isEmpty
+                ? 'You have not added any photos yet'
+                : '${profilePics.length} photo${profilePics.length == 1 ? '' : 's'} added. Tap your main photo above to change it.',
+            style: const TextStyle(fontSize: 14, color: Js.muted, height: 1.35),
+          ),
+          const SizedBox(height: 12),
+          _buildPhotoGrid(profilePics, clientId, gender),
+          const SizedBox(height: 10),
+          const Divider(height: 1, color: Js.line),
+          InkWell(
+            onTap: () => context.push('/privacy-settings'),
+            child: const Padding(
+              padding: EdgeInsets.symmetric(vertical: 14),
+              child: Row(
+                children: [
+                  Icon(Icons.lock_outline, size: 22, color: _iconColor),
+                  SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Photo privacy', style: _labelStyle),
+                        SizedBox(height: 2),
+                        Text('Choose who can see your photos',
+                            style: TextStyle(fontSize: 14, color: Js.muted, height: 1.3)),
+                      ],
+                    ),
+                  ),
+                  Icon(Icons.chevron_right, color: Js.muted),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPhotoGrid(List<dynamic> profilePics, String clientId, String gender) {
     return GridView.builder(
       shrinkWrap: true,
+      padding: EdgeInsets.zero,
       physics: const NeverScrollableScrollPhysics(),
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 3,
-        crossAxisSpacing: 12,
-        mainAxisSpacing: 12,
+        crossAxisSpacing: 8,
+        mainAxisSpacing: 8,
       ),
       itemCount: profilePics.length + 1,
       itemBuilder: (context, index) {
@@ -685,18 +1052,19 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         final isDeleting = _deletingPhotoId == photoId;
 
         return Stack(
+          fit: StackFit.expand,
           children: [
             Container(
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(4),
                 border: Border.all(
-                  color: isPrimary ? AppColors.primary : Colors.grey.shade300,
+                  color: isPrimary ? Js.red : Js.line,
                   width: isPrimary ? 2 : 1,
                 ),
-                color: Colors.grey.shade100,
+                color: Js.greyBg,
               ),
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(11),
+                borderRadius: BorderRadius.circular(3),
                 child: imageUrl != null
                     ? CachedNetworkImage(
                         imageUrl: imageUrl,
@@ -718,51 +1086,42 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             ),
             if (isPrimary)
               Positioned(
-                top: 8,
-                left: 8,
+                left: 0,
+                right: 0,
+                bottom: 0,
                 child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: AppColors.primary,
-                    borderRadius: BorderRadius.circular(4),
+                  padding: const EdgeInsets.symmetric(vertical: 3),
+                  decoration: const BoxDecoration(
+                    color: Js.red,
+                    borderRadius: BorderRadius.vertical(bottom: Radius.circular(4)),
                   ),
                   child: const Text(
-                    'Primary',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 10,
-                      fontWeight: FontWeight.w600,
-                    ),
+                    'Profile photo',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w600),
                   ),
                 ),
               ),
             Positioned(
-              top: 8,
-              right: 8,
+              top: 6,
+              right: 6,
               child: GestureDetector(
                 onTap: isDeleting ? null : () => _deletePhoto(photoId),
                 child: Container(
-                  padding: const EdgeInsets.all(6),
+                  width: 26,
+                  height: 26,
+                  alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: Colors.red,
+                    color: Colors.black.withValues(alpha: 0.55),
                     shape: BoxShape.circle,
                   ),
                   child: isDeleting
                       ? const SizedBox(
                           width: 12,
                           height: 12,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            valueColor:
-                                AlwaysStoppedAnimation<Color>(Colors.white),
-                          ),
+                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                         )
-                      : const Icon(
-                          Icons.close,
-                          color: Colors.white,
-                          size: 12,
-                        ),
+                      : const Icon(Icons.delete_outline, color: Colors.white, size: 16),
                 ),
               ),
             ),
@@ -773,897 +1132,218 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   }
 
   Widget _buildAddPhotoButton() {
-    return GestureDetector(
-      onTap: _uploadingPhotoId != null ? null : _handlePhotoFileSelect,
-      child: Container(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: Colors.grey.shade300,
-            style: BorderStyle.solid,
-          ),
-          color: Colors.grey.shade50,
-        ),
-        child: _uploadingPhotoId != null
-            ? const Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    SizedBox(
-                      width: 24,
-                      height: 24,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
+    final busy = _uploadingPhotoId != null;
+    return Material(
+      color: Js.redSoft,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(4),
+        side: BorderSide(color: Js.red.withValues(alpha: 0.35)),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(4),
+        onTap: busy ? null : _handlePhotoFileSelect,
+        child: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: busy
+                ? const [
+                    SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Js.red)),
                     SizedBox(height: 8),
-                    Text(
-                      'Uploading...',
-                      style: TextStyle(fontSize: 12, color: Colors.grey),
-                    ),
+                    Text('Uploading...', style: TextStyle(fontSize: 13, color: Js.muted)),
+                  ]
+                : const [
+                    Icon(Icons.add_a_photo_outlined, size: 26, color: Js.red),
+                    SizedBox(height: 6),
+                    Text('Add photo', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: Js.red)),
                   ],
-                ),
-              )
-            : const Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(Icons.add, size: 32, color: Colors.grey),
-                    SizedBox(height: 4),
-                    Text(
-                      'Add Photo',
-                      style: TextStyle(fontSize: 12, color: Colors.grey),
-                    ),
-                  ],
-                ),
-              ),
-      ),
-    );
-  }
-
-  Widget _buildProfileDetailsSection(
-      BuildContext context,
-      Map<String, dynamic> basic,
-      Map<String, dynamic> critical,
-      Map<String, dynamic> misc) {
-    return _buildEditableSection(
-      title: 'Profile Details',
-      onEdit: () {
-        context.go('/edit-profile-basic');
-      },
-      children: [
-        DetailRow(
-          label: 'Name',
-          value: basic['name']?.toString() ?? 'Not Filled',
-        ),
-        DetailRow(
-          label: 'Gender',
-          value: _formatGender(basic['gender']),
-        ),
-        DetailRow(
-          label: 'Religion',
-          value: _getLabel(context, 'religion', basic['religion']),
-        ),
-        DetailRow(
-          label: 'Mother Tongue',
-          value: _getLabel(context, 'motherTongue', basic['motherTongue']),
-        ),
-        DetailRow(
-          label: 'Residential Status',
-          value: _getLabel(
-              context, 'residentialStatus', basic['residentialStatus']),
-        ),
-        DetailRow(
-          label: 'Country',
-          value: _countryLabel ??
-              _getLabel(
-                  context, 'country', basic['country'] ?? misc['country']),
-        ),
-        DetailRow(
-          label: 'State',
-          value: _stateLabel ??
-              _getLabel(context, 'state', basic['state'] ?? misc['state']),
-        ),
-        DetailRow(
-          label: 'City',
-          value: _cityLabel ??
-              _getLabel(context, 'city', basic['city'] ?? misc['city']),
-        ),
-        DetailRow(
-          label: 'Income',
-          value: _formatIncome(basic['income']),
-        ),
-        DetailRow(
-          label: 'Caste',
-          value: _getLabel(context, 'casts', basic['cast']),
-        ),
-        DetailRow(
-          label: 'Height',
-          value: basic['height'] != null
-              ? _formatHeight(basic['height'])
-              : 'Not Filled',
-        ),
-      ],
-    );
-  }
-
-  Widget _buildCriticalFieldSection(
-      BuildContext context, Map<String, dynamic> critical) {
-    return Container(
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: Colors.yellow.shade50,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: Colors.yellow.shade200),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.grey.withOpacity(0.1),
-            spreadRadius: 1,
-            blurRadius: 4,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Critical Field',
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w600,
-              color: Colors.red,
-            ),
-          ),
-          const SizedBox(height: 16),
-          DetailRow(
-            label: 'Date of Birth',
-            value: critical['dob'] != null
-                ? _formatDate(critical['dob'].toString())
-                : 'Not Filled',
-            isNotFilled: critical['dob'] == null,
-          ),
-          DetailRow(
-            label: 'Marital Status',
-            value:
-                _getLabel(context, 'maritalStatus', critical['maritalStatus']),
-            isNotFilled: critical['maritalStatus'] == null,
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildAboutMeSection(Map<String, dynamic> about) {
-    return _buildEditableSection(
-      title: 'About Me',
-      onEdit: () {
-        context.go('/edit-about');
-      },
-      children: [
-        DetailRow(
-          label: 'Tell us About YourSelf',
-          value: about['description']?.toString() ??
-              about['aboutYourself']?.toString() ??
-              'Not Filled',
-          isNotFilled:
-              about['description'] == null && about['aboutYourself'] == null,
-        ),
-        DetailRow(
-          label: 'Profile Managed By',
-          value: _getLabel(context, 'managedBy', about['managedBy']),
-          isNotFilled: about['managedBy'] == null,
-        ),
-        DetailRow(
-          label: 'Disability',
-          value: _getLabel(context, 'disability', about['disability']),
-          isNotFilled: about['disability'] == null,
-        ),
-        DetailRow(
-          label: 'Body Type',
-          value: _getLabel(context, 'bodyType', about['bodyType']),
-          isNotFilled: about['bodyType'] == null,
-        ),
-        DetailRow(
-          label: 'Thalassemia',
-          value: _getLabel(context, 'thalassemia', about['thalassemia']),
-          isNotFilled: about['thalassemia'] == null,
-        ),
-        DetailRow(
-          label: 'HIV Positive',
-          value: _formatYesNo(about['hivPositive']),
-          isNotFilled: about['hivPositive'] == null,
-        ),
-      ],
-    );
-  }
-
-  Widget _buildEducationSection(
-      BuildContext context, Map<String, dynamic> education) {
-    return _buildEditableSection(
-      title: 'Education',
-      onEdit: () {
-        context.go('/edit-education');
-      },
-      children: [
-        DetailRow(
-          label: 'About My Education',
-          value: education['aboutEducation']?.toString() ?? 'Not Filled',
-          isNotFilled: education['aboutEducation'] == null,
-        ),
-        DetailRow(
-          label: 'Qualification',
-          value:
-              _getLabel(context, 'qualification', education['qualification']),
-        ),
-        DetailRow(
-          label: 'Other UG Degree',
-          value: education['otherUGDegree']?.toString() ?? 'Not Filled',
-          isNotFilled: education['otherUGDegree'] == null,
-        ),
-        DetailRow(
-          label: 'School',
-          value: education['school']?.toString() ?? 'Not Filled',
-          isNotFilled: education['school'] == null,
-        ),
-      ],
-    );
-  }
-
-  Widget _buildCareerSection(
-      BuildContext context, Map<String, dynamic> career) {
-    return _buildEditableSection(
-      title: 'Career',
-      onEdit: () {
-        context.go('/edit-career');
-      },
-      children: [
-        DetailRow(
-          label: 'About My Career',
-          value: career['aboutMyCareer']?.toString() ?? 'Not Filled',
-          isNotFilled: career['aboutMyCareer'] == null,
-        ),
-        DetailRow(
-          label: 'Employed In',
-          value: _getLabel(context, 'employed_in', career['employed_in']),
-          isNotFilled: career['employed_in'] == null,
-        ),
-        DetailRow(
-          label: 'Occupation',
-          value: _getLabel(context, 'occupation', career['occupation']),
-          isNotFilled: career['occupation'] == null,
-        ),
-        DetailRow(
-          label: 'Organisation Name',
-          value: career['organisationName']?.toString() ?? 'Not Filled',
-          isNotFilled: career['organisationName'] == null,
-        ),
-        DetailRow(
-          label: 'Interested In Settling Abroad',
-          value: _getLabel(context, 'interestedInSettlingAbroad',
-              career['interestedInSettlingAbroad']),
-          isNotFilled: career['interestedInSettlingAbroad'] == null,
-        ),
-      ],
-    );
-  }
-
-  Widget _buildFamilySection(BuildContext context, Map<String, dynamic> family,
-      Map<String, dynamic> misc) {
-    return _buildEditableSection(
-      title: 'Family',
-      onEdit: () {
-        context.go('/edit-family');
-      },
-      children: [
-        DetailRow(
-          label: 'About My Family',
-          value: family['aboutMyFamily']?.toString() ??
-              family['aboutFamily']?.toString() ??
-              'Not Filled',
-          isNotFilled:
-              family['aboutMyFamily'] == null && family['aboutFamily'] == null,
-        ),
-        DetailRow(
-          label: 'Family Status',
-          value: _getLabel(context, 'familyStatus', family['familyStatus']),
-          isNotFilled: family['familyStatus'] == null,
-        ),
-        DetailRow(
-          label: 'Family Type',
-          value: _getLabel(context, 'familyType', family['familyType']),
-          isNotFilled: family['familyType'] == null,
-        ),
-        DetailRow(
-          label: 'Family Values',
-          value: _getLabel(context, 'familyValues', family['familyValues']),
-          isNotFilled: family['familyValues'] == null,
-        ),
-        DetailRow(
-          label: 'Family Income',
-          value: _formatIncome(family['familyIncome']),
-          isNotFilled: family['familyIncome'] == null,
-        ),
-        DetailRow(
-          label: 'Father Is',
-          value: _getLabel(context, 'occupation', family['fatherOccupation']),
-          isNotFilled: family['fatherOccupation'] == null,
-        ),
-        DetailRow(
-          label: 'Mother Is',
-          value: _getLabel(context, 'occupation', family['motherOccupation']),
-          isNotFilled: family['motherOccupation'] == null,
-        ),
-        DetailRow(
-          label: 'Brothers',
-          value: family['brothers']?.toString() ?? 'Not Filled',
-          isNotFilled: family['brothers'] == null,
-        ),
-        DetailRow(
-          label: 'Married Brothers',
-          value: family['marriedBrothers']?.toString() ?? 'Not Filled',
-          isNotFilled: family['marriedBrothers'] == null,
-        ),
-        DetailRow(
-          label: 'Sisters',
-          value: family['sisters']?.toString() ?? 'Not Filled',
-          isNotFilled: family['sisters'] == null,
-        ),
-        DetailRow(
-          label: 'Married Sisters',
-          value: family['marriedSisters']?.toString() ?? 'Not Filled',
-          isNotFilled: family['marriedSisters'] == null,
-        ),
-        DetailRow(
-          label: 'Gothra',
-          value: family['gothra']?.toString() ?? 'Not Filled',
-          isNotFilled: family['gothra'] == null,
-        ),
-        DetailRow(
-          label: 'Living With Parents',
-          value: _formatYesNo(family['livingWithParents']),
-          isNotFilled: family['livingWithParents'] == null,
-        ),
-        DetailRow(
-          label: 'Family Based',
-          value: _getLabel(context, 'country',
-              family['familyBasedOutOf'] ?? misc['country']),
-          isNotFilled: family['familyBasedOutOf'] == null,
-        ),
-      ],
-    );
-  }
-
-  Widget _buildContactDetailsSection(Map<String, dynamic> contact) {
-    return _buildEditableSection(
-      title: 'Contact Details',
-      onEdit: () {
-        context.go('/edit-contact');
-      },
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: DetailRow(
-                label: 'Mobile Number',
-                value: contact['phoneNumber']?.toString() ?? 'Not Filled',
-              ),
-            ),
-            if (contact['phoneNumber'] != null &&
-                contact['phoneNumber'].toString().isNotEmpty)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: Colors.green.shade100,
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                child: const Text(
-                  'VERIFIED',
-                  style: TextStyle(
-                    color: Colors.green,
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-          ],
-        ),
-        DetailRow(
-          label: 'Email Id',
-          value: contact['email']?.toString() ?? 'Not Filled',
-        ),
-        DetailRow(
-          label: 'Alternate Mobile No',
-          value: contact['altMobileNumber']?.toString() ??
-              contact['alternateMobileNo']?.toString() ??
-              'Not Filled',
-          isNotFilled: contact['altMobileNumber'] == null &&
-              contact['alternateMobileNo'] == null,
-        ),
-        DetailRow(
-          label: 'Alternate Email Id',
-          value: contact['alternateEmail']?.toString() ??
-              contact['alternateEmailId']?.toString() ??
-              'Not Filled',
-          isNotFilled: contact['alternateEmail'] == null &&
-              contact['alternateEmailId'] == null,
-        ),
-        DetailRow(
-          label: 'Landline',
-          value: contact['landline']?.toString() ?? 'Not Filled',
-          isNotFilled: contact['landline'] == null,
-        ),
-      ],
-    );
-  }
-
-  Widget _buildHoroscopeSection(
-      BuildContext context,
-      Map<String, dynamic> horoscope,
-      Map<String, dynamic> critical,
-      Map<String, dynamic> misc) {
-    return _buildEditableSection(
-      title: 'Horoscope',
-      onEdit: () {
-        context.go('/edit-horoscope');
-      },
-      children: [
-        DetailRow(
-          label: 'Rashi',
-          value: _getLabel(context, 'rashi', horoscope['rashi']),
-          isNotFilled: horoscope['rashi'] == null,
-        ),
-        DetailRow(
-          label: 'Nakshatra',
-          value: _getLabel(context, 'nakshatra', horoscope['nakshatra']),
-          isNotFilled: horoscope['nakshatra'] == null,
-        ),
-        DetailRow(
-          label: 'Place Of Birth',
-          value: [
-            _getLabel(context, 'city', horoscope['cityOfBirth']),
-            _getLabel(context, 'state', horoscope['stateOfBirth']),
-            _getLabel(context, 'country', horoscope['countryOfBirth']),
-          ].where((s) => s != 'Not Filled').join(', ').ifEmpty('Not Filled'),
-          isNotFilled: horoscope['cityOfBirth'] == null &&
-              horoscope['stateOfBirth'] == null &&
-              horoscope['countryOfBirth'] == null,
-        ),
-        DetailRow(
-          label: 'Time of Birth',
-          value: horoscope['timeOfBirth']?.toString() ?? 'Not Filled',
-          isNotFilled: horoscope['timeOfBirth'] == null,
-        ),
-        DetailRow(
-          label: 'Manglik',
-          value: _getLabel(context, 'manglik', horoscope['manglik']),
-        ),
-        DetailRow(
-          label: 'Horoscope',
-          value: _getLabel(context, 'horoscopes', horoscope['horoscope']),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildLifestyleSection(
-      BuildContext context, Map<String, dynamic> lifestyle) {
-    return _buildEditableSection(
-      title: 'Life Style',
-      onEdit: () {
-        context.go('/edit-lifestyle');
-      },
-      children: [
-        const Text(
-          'Habits',
-          style: TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-            color: Colors.black87,
           ),
         ),
-        const SizedBox(height: 8),
-        DetailRow(
-          label: 'Dietary Habits',
-          value:
-              _getLabel(context, 'dietaryHabits', lifestyle['dietaryHabits']),
-        ),
-        DetailRow(
-          label: 'Drinking Habits',
-          value:
-              _getLabel(context, 'drinkingHabits', lifestyle['drinkingHabits']),
-        ),
-        DetailRow(
-          label: 'Smoking Habits',
-          value:
-              _getLabel(context, 'smokingHabits', lifestyle['smokingHabits']),
-        ),
-        const SizedBox(height: 16),
-        const Text(
-          'Assets',
-          style: TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-            color: Colors.black87,
-          ),
-        ),
-        const SizedBox(height: 8),
-        DetailRow(
-          label: 'Own a House?',
-          value: _formatYesNo(lifestyle['ownAHouse']),
-          isNotFilled: lifestyle['ownAHouse'] == null,
-        ),
-        DetailRow(
-          label: 'Own a Car?',
-          value: _formatYesNo(lifestyle['ownACar']),
-          isNotFilled: lifestyle['ownACar'] == null,
-        ),
-        DetailRow(
-          label: 'Open to Pets?',
-          value: _formatYesNo(lifestyle['openToPets']),
-          isNotFilled: lifestyle['openToPets'] == null,
-        ),
-        const SizedBox(height: 16),
-        const Text(
-          'Other Life Style Preferences',
-          style: TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-            color: Colors.black87,
-          ),
-        ),
-        const SizedBox(height: 8),
-        DetailRow(
-          label: 'Languages I Known',
-          value: _formatArray(lifestyle['languages'], context, 'languages'),
-          isNotFilled: lifestyle['languages'] == null ||
-              (lifestyle['languages'] is List &&
-                  (lifestyle['languages'] as List).isEmpty),
-        ),
-        DetailRow(
-          label: 'Hobbies',
-          value: _formatArray(lifestyle['hobbies'], context, 'hobbies'),
-          isNotFilled: lifestyle['hobbies'] == null ||
-              (lifestyle['hobbies'] is List &&
-                  (lifestyle['hobbies'] as List).isEmpty),
-        ),
-        DetailRow(
-          label: 'Interests',
-          value: _formatArray(lifestyle['interest'], context, 'interests'),
-          isNotFilled: lifestyle['interest'] == null ||
-              (lifestyle['interest'] is List &&
-                  (lifestyle['interest'] as List).isEmpty),
-        ),
-        DetailRow(
-          label: 'Food i Cook',
-          value: lifestyle['foodICook']?.toString() ?? 'Not Filled',
-          isNotFilled: lifestyle['foodICook'] == null,
-        ),
-        DetailRow(
-          label: 'Favourite Music',
-          value: _formatArray(lifestyle['favMusic'], context, 'music'),
-          isNotFilled: lifestyle['favMusic'] == null ||
-              (lifestyle['favMusic'] is List &&
-                  (lifestyle['favMusic'] as List).isEmpty),
-        ),
-        DetailRow(
-          label: 'Favourite Read',
-          value: lifestyle['favRead']?.toString() ?? 'Not Filled',
-          isNotFilled: lifestyle['favRead'] == null,
-        ),
-        DetailRow(
-          label: 'Dress Style',
-          value: _formatArray(lifestyle['dress'], context, 'dressStyle'),
-          isNotFilled: lifestyle['dress'] == null ||
-              (lifestyle['dress'] is List &&
-                  (lifestyle['dress'] as List).isEmpty),
-        ),
-        DetailRow(
-          label: 'Sports',
-          value: _formatArray(lifestyle['sports'], context, 'sports'),
-          isNotFilled: lifestyle['sports'] == null ||
-              (lifestyle['sports'] is List &&
-                  (lifestyle['sports'] as List).isEmpty),
-        ),
-        DetailRow(
-          label: 'Books',
-          value: _formatArray(lifestyle['books'], context, 'books'),
-          isNotFilled: lifestyle['books'] == null ||
-              (lifestyle['books'] is List &&
-                  (lifestyle['books'] as List).isEmpty),
-        ),
-        DetailRow(
-          label: 'Favourite Cuisine',
-          value: _formatArray(lifestyle['cuisine'], context, 'cuisines'),
-          isNotFilled: lifestyle['cuisine'] == null ||
-              (lifestyle['cuisine'] is List &&
-                  (lifestyle['cuisine'] as List).isEmpty),
-        ),
-        DetailRow(
-          label: 'Favourite Movies',
-          value: lifestyle['movies']?.toString() ?? 'Not Filled',
-          isNotFilled: lifestyle['movies'] == null,
-        ),
-        DetailRow(
-          label: 'Favourite Tv Shows',
-          value: lifestyle['favTVShow']?.toString() ?? 'Not Filled',
-          isNotFilled: lifestyle['favTVShow'] == null,
-        ),
-        DetailRow(
-          label: 'Vacation Destination',
-          value: lifestyle['vacayDestination']?.toString() ?? 'Not Filled',
-          isNotFilled: lifestyle['vacayDestination'] == null,
-        ),
-      ],
-    );
-  }
-
-  Widget _buildEditableSection({
-    required String title,
-    required VoidCallback onEdit,
-    required List<Widget> children,
-  }) {
-    return Container(
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: Colors.grey.shade200),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.grey.withOpacity(0.1),
-            spreadRadius: 1,
-            blurRadius: 4,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.black87,
-                ),
-              ),
-              GestureDetector(
-                onTap: onEdit,
-                child: Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: AppColors.primary.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: const Icon(
-                    Icons.edit,
-                    size: 20,
-                    color: AppColors.primary,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          ...children,
-        ],
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_isLoading) {
+    if (_isLoading && _profileData == null) {
       return Scaffold(
-        appBar: const HeaderWidget(),
-        bottomNavigationBar: const BottomNavigationWidget(),
-        body: const Center(child: CircularProgressIndicator()),
+        backgroundColor: Colors.white,
+        appBar: JsAppBar(title: 'My Profile', onBack: _back),
+        body: const Center(child: CircularProgressIndicator(color: Js.red)),
       );
     }
 
-    if (_error != null || _profileData == null) {
+    if (_profileData == null) {
       return Scaffold(
-        appBar: const HeaderWidget(),
-        bottomNavigationBar: const BottomNavigationWidget(),
+        backgroundColor: Colors.white,
+        appBar: JsAppBar(title: 'My Profile', onBack: _back),
         body: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(_error ?? 'Failed to load profile',
-                  style: const TextStyle(color: AppColors.error)),
-              const SizedBox(height: 16),
-              ElevatedButton(
-                onPressed: _loadProfile,
-                child: const Text('Retry'),
-              ),
-            ],
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 32),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.cloud_off_outlined, size: 48, color: Js.muted),
+                const SizedBox(height: 14),
+                Text(_error ?? 'Failed to load profile', textAlign: TextAlign.center, style: Js.body),
+                const SizedBox(height: 20),
+                SizedBox(width: 200, child: JsButton('Retry', onPressed: _loadProfile)),
+              ],
+            ),
           ),
         ),
       );
     }
 
     final basic = _profileData!['basic'] as Map<String, dynamic>? ?? {};
-    final critical = _profileData!['critical'] as Map<String, dynamic>? ?? {};
-    final about = _profileData!['about'] as Map<String, dynamic>? ?? {};
-    final education = _profileData!['education'] as Map<String, dynamic>? ?? {};
-    final career = _profileData!['career'] as Map<String, dynamic>? ?? {};
-    final family = _profileData!['family'] as Map<String, dynamic>? ?? {};
-    final contact = _profileData!['contact'] as Map<String, dynamic>? ?? {};
-    final horoscope = _profileData!['horoscope'] as Map<String, dynamic>? ?? {};
-    final lifestyle =
-        _profileData!['lifeStyleData'] as Map<String, dynamic>? ?? {};
     final misc = _profileData!['miscellaneous'] as Map<String, dynamic>? ?? {};
 
-    final profileId =
-        misc['heartsId'] != null ? 'HEARTS-${misc['heartsId']}' : 'N/A';
-    final profileName = basic['name']?.toString() ?? '';
-    final age = _calculateAge(critical['dob']?.toString());
-    final displayAge = age != null ? '$age yrs' : '';
+    final profileId = misc['heartsId'] != null ? 'ABH-${misc['heartsId']}' : 'My Profile';
     final profileImageUrl = _getProfileImageUrl();
     final clientId = _getClientId() ?? '';
     final gender = basic['gender']?.toString() ?? 'M';
     final profilePics = misc['profilePic'] as List<dynamic>? ?? [];
 
+    final sections = _sections(context);
+    var total = 1; // the photo
+    var filled = profilePics.isNotEmpty ? 1 : 0;
+    for (final s in sections) {
+      for (final p in s.parts) {
+        total++;
+        if (!p.missing) filled++;
+      }
+    }
+    final percent = (filled * 100 / total).round().clamp(0, 100);
+    final firstEmpty = sections.cast<_Sec?>().firstWhere((s) => s!.hasEmpty, orElse: () => null);
+
+    _maybeDeepLink();
+
     return Scaffold(
-      appBar: const HeaderWidget(),
-      bottomNavigationBar: const BottomNavigationWidget(),
+      backgroundColor: Js.greyBg,
+      appBar: JsAppBar(
+        title: profileId,
+        onBack: _back,
+        actions: [
+          IconButton(
+            tooltip: 'Photos',
+            icon: const Icon(Icons.add_a_photo_outlined, size: 25, color: Js.ink),
+            onPressed: () => _scrollTo(_photosKey),
+          ),
+          const SizedBox(width: 6),
+        ],
+      ),
       body: Stack(
         children: [
-          SingleChildScrollView(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Profile Picture Section
-                _buildProfilePictureSection(
-                  profileId: profileId,
-                  profileName: profileName,
-                  displayAge: displayAge,
-                  profileImageUrl: profileImageUrl,
-                  gender: gender,
-                ),
-                const SizedBox(height: 24),
-                // Photo Gallery Section
-                _buildPhotoGallerySection(profilePics, clientId, gender),
-                const SizedBox(height: 24),
-                // Profile Details Section
-                _buildProfileDetailsSection(context, basic, critical, misc),
-                const SizedBox(height: 24),
-                // Critical Field Section
-                _buildCriticalFieldSection(context, critical),
-                const SizedBox(height: 24),
-                // About Me Section
-                _buildAboutMeSection(about),
-                const SizedBox(height: 24),
-                // Education Section
-                _buildEducationSection(context, education),
-                const SizedBox(height: 24),
-                // Career Section
-                _buildCareerSection(context, career),
-                const SizedBox(height: 24),
-                // Family Section
-                _buildFamilySection(context, family, misc),
-                const SizedBox(height: 24),
-                // Contact Details Section
-                _buildContactDetailsSection(contact),
-                const SizedBox(height: 24),
-                // Horoscope Section
-                _buildHoroscopeSection(context, horoscope, critical, misc),
-                const SizedBox(height: 24),
-                // Life Style Section
-                _buildLifestyleSection(context, lifestyle),
-                const SizedBox(height: 32),
-              ],
+          RefreshIndicator(
+            color: Js.red,
+            onRefresh: () => _loadProfile(silent: true),
+            child: SingleChildScrollView(
+              controller: _scroll,
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.only(bottom: 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _buildPhotoHeader(profileImageUrl, gender, profilePics),
+                  _buildCompletionCard(percent, firstEmpty, profilePics.isEmpty),
+                  _buildPhotosCard(profilePics, clientId, gender),
+                  for (final s in sections)
+                    _card(
+                      key: s.key,
+                      title: s.title,
+                      icon: s.icon,
+                      onAction: () => _openEdit(s.route),
+                      body: _sectionBody(s),
+                    ),
+                ],
+              ),
             ),
           ),
-          // Upload Modal
           if (_uploadModalOpen) _buildUploadModal(),
         ],
       ),
     );
   }
 
+  void _closeUploadModal() => setState(() {
+        _uploadModalOpen = false;
+        _selectedFile = null;
+        _uploadPreview = null;
+        _uploadError = null;
+      });
+
   Widget _buildUploadModal() {
     return GestureDetector(
-      onTap: _uploadingImage
-          ? null
-          : () => setState(() {
-                _uploadModalOpen = false;
-                _selectedFile = null;
-                _uploadPreview = null;
-                _uploadError = null;
-              }),
+      onTap: _uploadingImage ? null : _closeUploadModal,
       child: Container(
         color: Colors.black54,
         child: Center(
           child: GestureDetector(
             onTap: () {}, // Prevent closing when tapping modal content
             child: Container(
-              margin: const EdgeInsets.all(24),
-              padding: const EdgeInsets.all(24),
+              margin: const EdgeInsets.all(20),
+              padding: const EdgeInsets.fromLTRB(20, 12, 12, 20),
               decoration: BoxDecoration(
                 color: Colors.white,
-                borderRadius: BorderRadius.circular(24),
+                borderRadius: BorderRadius.circular(8),
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text(
-                        'Image Upload',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w600,
-                        ),
+                      const Expanded(
+                        child: Text('Profile photo',
+                            style: TextStyle(fontSize: 19, fontWeight: FontWeight.w600, color: Js.ink)),
                       ),
                       IconButton(
-                        onPressed: _uploadingImage
-                            ? null
-                            : () => setState(() {
-                                  _uploadModalOpen = false;
-                                  _selectedFile = null;
-                                  _uploadPreview = null;
-                                  _uploadError = null;
-                                }),
-                        icon: const Icon(Icons.close),
+                        onPressed: _uploadingImage ? null : _closeUploadModal,
+                        icon: const Icon(Icons.close, color: Js.muted),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 16),
-                  if (_uploadPreview != null)
-                    Container(
-                      height: 200,
-                      margin: const EdgeInsets.only(bottom: 16),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: Colors.grey.shade300),
-                      ),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(11),
-                        child: Image.file(
-                          File(_uploadPreview!),
-                          fit: BoxFit.contain,
-                        ),
-                      ),
-                    ),
-                  ElevatedButton(
-                    onPressed: _uploadingImage || _selectedFile == null
-                        ? null
-                        : _uploadProfileImage,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      minimumSize: const Size(double.infinity, 48),
-                    ),
-                    child: _uploadingImage
-                        ? const SizedBox(
-                            height: 20,
-                            width: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              valueColor:
-                                  AlwaysStoppedAnimation<Color>(Colors.white),
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const Text('This photo is shown first on your profile.', style: Js.small),
+                        const SizedBox(height: 16),
+                        if (_uploadPreview != null)
+                          Container(
+                            height: 200,
+                            margin: const EdgeInsets.only(bottom: 16),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(4),
+                              border: Border.all(color: Js.line),
                             ),
-                          )
-                        : const Text('Upload Image'),
-                  ),
-                  const SizedBox(height: 8),
-                  TextButton(
-                    onPressed: _uploadingImage ? null : _pickImage,
-                    child: const Text('Choose File'),
-                  ),
-                  if (_uploadError != null) ...[
-                    const SizedBox(height: 8),
-                    Text(
-                      _uploadError!,
-                      style:
-                          const TextStyle(color: AppColors.error, fontSize: 12),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(3),
+                              child: Image.file(
+                                File(_uploadPreview!),
+                                fit: BoxFit.contain,
+                              ),
+                            ),
+                          ),
+                        JsButton(
+                          _selectedFile == null ? 'Choose photo' : 'Upload photo',
+                          busy: _uploadingImage,
+                          onPressed: _selectedFile == null ? _pickImage : _uploadProfileImage,
+                        ),
+                        if (_selectedFile != null) ...[
+                          const SizedBox(height: 10),
+                          JsButton('Choose another', outlined: true, onPressed: _uploadingImage ? null : _pickImage),
+                        ],
+                        if (_uploadError != null) ...[
+                          const SizedBox(height: 10),
+                          Text(
+                            _uploadError!,
+                            style: const TextStyle(color: Js.red, fontSize: 13),
+                          ),
+                        ],
+                      ],
                     ),
-                  ],
+                  ),
                 ],
               ),
             ),
@@ -1671,59 +1351,5 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         ),
       ),
     );
-  }
-}
-
-class DetailRow extends StatelessWidget {
-  final String label;
-  final String value;
-  final bool isNotFilled;
-
-  const DetailRow({
-    super.key,
-    required this.label,
-    required this.value,
-    this.isNotFilled = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final displayValue = value.isNotEmpty ? value : 'Not Filled';
-    final showRed = isNotFilled && displayValue == 'Not Filled';
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 160,
-            child: Text(
-              '$label:',
-              style: const TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w500,
-                color: Colors.black87,
-              ),
-            ),
-          ),
-          Expanded(
-            child: Text(
-              displayValue,
-              style: TextStyle(
-                fontSize: 14,
-                color: showRed ? Colors.red : Colors.black87,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-extension StringExtension on String {
-  String ifEmpty(String fallback) {
-    return isEmpty ? fallback : this;
   }
 }

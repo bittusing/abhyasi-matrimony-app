@@ -4,12 +4,9 @@ import 'package:go_router/go_router.dart';
 import '../../services/profile_service.dart';
 import '../../providers/lookup_provider.dart';
 import '../../theme/colors.dart';
-import '../../widgets/common/header_widget.dart';
-import '../../widgets/common/bottom_navigation_widget.dart';
-import '../../widgets/common/sidebar_widget.dart';
-import '../../widgets/common/searchable_dropdown.dart';
-import '../../widgets/common/searchable_multi_select.dart';
 import '../../models/profile_models.dart';
+import '../../member/widgets/js_form.dart';
+import '../../theme/js.dart';
 
 class EditLifestylePage extends StatefulWidget {
   const EditLifestylePage({super.key});
@@ -225,7 +222,6 @@ class _EditLifestylePageState extends State<EditLifestylePage> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final lookupProvider = Provider.of<LookupProvider>(context);
 
     final yesNoOptions = <LookupOption>[
@@ -265,348 +261,197 @@ class _EditLifestylePageState extends State<EditLifestylePage> {
                 ?.cast<LookupOption>() ??
             <LookupOption>[];
 
-    if (_isLoading) {
-      return Scaffold(
-        appBar: const HeaderWidget(),
-        bottomNavigationBar: const BottomNavigationWidget(),
-        body: const Center(child: CircularProgressIndicator()),
-      );
-    }
-
-    if (_error != null || _profileData == null) {
-      return Scaffold(
-        appBar: const HeaderWidget(),
-        bottomNavigationBar: const BottomNavigationWidget(),
-        body: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(_error ?? 'Failed to load profile',
-                  style: const TextStyle(color: AppColors.error)),
-              const SizedBox(height: 16),
-              ElevatedButton(
-                onPressed: _loadData,
-                child: const Text('Retry'),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    return Scaffold(
-      appBar: const HeaderWidget(),
-      drawer: const SidebarWidget(),
-      bottomNavigationBar: const BottomNavigationWidget(),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Header
-                Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: theme.cardColor,
-                    borderRadius: BorderRadius.circular(24),
-                    border:
-                        Border.all(color: theme.dividerColor.withOpacity(0.5)),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Edit Profile',
-                        style: theme.textTheme.headlineSmall?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Update your lifestyle information',
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: theme.textTheme.bodySmall?.color,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 24),
-                // Form
-                Container(
-                  padding: const EdgeInsets.all(24),
-                  decoration: BoxDecoration(
-                    color: theme.cardColor,
-                    borderRadius: BorderRadius.circular(24),
-                    border:
-                        Border.all(color: theme.dividerColor.withOpacity(0.5)),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      // Habits Section
-                      Text(
-                        'Habits',
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      SearchableDropdown(
-                        label: 'Dietary Habits',
-                        value: _dietaryHabits,
-                        options: (lookupProvider.lookupData['dietaryHabits']
-                                    as List<dynamic>?)
-                                ?.cast<LookupOption>() ??
-                            <LookupOption>[],
-                        hint: 'Select Dietary Habits',
-                        onChanged: (value) =>
-                            setState(() => _dietaryHabits = value),
-                      ),
-                      const SizedBox(height: 16),
-                      SearchableDropdown(
-                        label: 'Drinking Habits',
-                        value: _drinkingHabits,
-                        options: (lookupProvider.lookupData['drinkingHabits']
-                                    as List<dynamic>?)
-                                ?.cast<LookupOption>() ??
-                            <LookupOption>[],
-                        hint: 'Select Drinking Habits',
-                        onChanged: (value) =>
-                            setState(() => _drinkingHabits = value),
-                      ),
-                      const SizedBox(height: 16),
-                      SearchableDropdown(
-                        label: 'Smoking Habits',
-                        value: _smokingHabits,
-                        options: (lookupProvider.lookupData['smokingHabits']
-                                    as List<dynamic>?)
-                                ?.cast<LookupOption>() ??
-                            <LookupOption>[],
-                        hint: 'Select Smoking Habits',
-                        onChanged: (value) =>
-                            setState(() => _smokingHabits = value),
-                      ),
-                      const SizedBox(height: 24),
-                      // Assets Section
-                      Text(
-                        'Assets',
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      SearchableDropdown(
-                        label: 'Own a House?',
-                        value: _ownAHouse,
-                        options: yesNoOptions,
-                        hint: 'Select Own a House',
-                        onChanged: (value) =>
-                            setState(() => _ownAHouse = value),
-                      ),
-                      const SizedBox(height: 16),
-                      SearchableDropdown(
-                        label: 'Own A Car?',
-                        value: _ownACar,
-                        options: yesNoOptions,
-                        hint: 'Select Own A Car',
-                        onChanged: (value) => setState(() => _ownACar = value),
-                      ),
-                      const SizedBox(height: 16),
-                      SearchableDropdown(
-                        label: 'Open To Pets?',
-                        value: _openToPets,
-                        options: yesNoOptions,
-                        hint: 'Select Open To Pets',
-                        onChanged: (value) =>
-                            setState(() => _openToPets = value),
-                      ),
-                      const SizedBox(height: 24),
-                      // Other Life Style Preferences
-                      Text(
-                        'Other Life Style Preferences',
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      SearchableMultiSelect(
-                        label: 'Language Known',
-                        values: _languages,
-                        options: languagesOptions,
-                        hint: 'Select languages',
-                        onChanged: (values) =>
-                            setState(() => _languages = values),
-                      ),
-                      const SizedBox(height: 16),
-                      SearchableMultiSelect(
-                        label: 'Hobbies',
-                        values: _hobbies,
-                        options: hobbiesOptions,
-                        hint: 'Select hobbies',
-                        onChanged: (values) =>
-                            setState(() => _hobbies = values),
-                      ),
-                      const SizedBox(height: 16),
-                      SearchableMultiSelect(
-                        label: 'Interests',
-                        values: _interest,
-                        options: interestsOptions,
-                        hint: 'Select interests',
-                        onChanged: (values) =>
-                            setState(() => _interest = values),
-                      ),
-                      const SizedBox(height: 16),
-                      TextField(
-                        controller: _foodICookController,
-                        decoration: InputDecoration(
-                          labelText: 'Food I Cook',
-                          hintText: 'Enter food you cook',
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      SearchableMultiSelect(
-                        label: 'Favourite Music',
-                        values: _favMusic,
-                        options: musicOptions,
-                        hint: 'Select favourite music',
-                        onChanged: (values) =>
-                            setState(() => _favMusic = values),
-                      ),
-                      const SizedBox(height: 16),
-                      TextField(
-                        controller: _favReadController,
-                        decoration: InputDecoration(
-                          labelText: 'Favourite Read',
-                          hintText: 'Enter favourite read',
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      SearchableMultiSelect(
-                        label: 'Dress Style',
-                        values: _dress,
-                        options: dressOptions,
-                        hint: 'Select dress style',
-                        onChanged: (values) => setState(() => _dress = values),
-                      ),
-                      const SizedBox(height: 16),
-                      SearchableMultiSelect(
-                        label: 'Sports',
-                        values: _sports,
-                        options: sportsOptions,
-                        hint: 'Select sports',
-                        onChanged: (values) => setState(() => _sports = values),
-                      ),
-                      const SizedBox(height: 16),
-                      SearchableMultiSelect(
-                        label: 'Favourite Books',
-                        values: _books,
-                        options: booksOptions,
-                        hint: 'Select favourite books',
-                        onChanged: (values) => setState(() => _books = values),
-                      ),
-                      const SizedBox(height: 16),
-                      SearchableMultiSelect(
-                        label: 'Favourite Cuisine',
-                        values: _cuisine,
-                        options: cuisineOptions,
-                        hint: 'Select favourite cuisine',
-                        onChanged: (values) =>
-                            setState(() => _cuisine = values),
-                      ),
-                      const SizedBox(height: 16),
-                      TextField(
-                        controller: _moviesController,
-                        decoration: InputDecoration(
-                          labelText: 'Favourite Movies',
-                          hintText: 'Enter favourite movies',
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      TextField(
-                        controller: _favTVShowController,
-                        decoration: InputDecoration(
-                          labelText: 'Favourite TV Show',
-                          hintText: 'Enter favourite TV show',
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      TextField(
-                        controller: _vacayDestinationController,
-                        decoration: InputDecoration(
-                          labelText: 'Vacation Destination',
-                          hintText: 'Enter vacation destination',
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 24),
-                // Submit Button
-                Container(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(999),
-                    gradient: const LinearGradient(
-                      colors: AppColors.gradientColors,
-                    ),
-                  ),
-                  child: ElevatedButton(
-                    onPressed: _isSubmitting ? null : _handleSubmit,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.transparent,
-                      shadowColor: Colors.transparent,
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                    ),
-                    child: _isSubmitting
-                        ? const SizedBox(
-                            height: 20,
-                            width: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              valueColor:
-                                  AlwaysStoppedAnimation<Color>(Colors.white),
-                            ),
-                          )
-                        : const Text(
-                            'Update',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                  ),
-                ),
-              ],
+    if (!_isLoading && (_error != null || _profileData == null)) {
+      return JsEditFrame(
+        title: 'Lifestyle',
+        children: [
+          const SizedBox(height: 80),
+          Text(_error ?? 'Failed to load profile',
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: AppColors.error)),
+          const SizedBox(height: 16),
+          Center(
+            child: TextButton(
+              onPressed: _loadData,
+              child: const Text('Retry', style: TextStyle(color: Js.red)),
             ),
           ),
+        ],
+      );
+    }
+
+    return JsEditFrame(
+      title: 'Lifestyle',
+      formKey: _formKey,
+      loading: _isLoading,
+      saving: _isSubmitting,
+      onSave: _handleSubmit,
+      children: [
+        // Habits Section
+        _caption('Habits', first: true),
+        JsSelect(
+          label: 'Dietary Habits',
+          value: _dietaryHabits,
+          options: (lookupProvider.lookupData['dietaryHabits'] as List<dynamic>?)
+                  ?.cast<LookupOption>() ??
+              <LookupOption>[],
+          hint: 'Select Dietary Habits',
+          onChanged: (value) => setState(() => _dietaryHabits = value),
         ),
-      ),
+        jsFieldGap,
+        JsSelect(
+          label: 'Drinking Habits',
+          value: _drinkingHabits,
+          options:
+              (lookupProvider.lookupData['drinkingHabits'] as List<dynamic>?)
+                      ?.cast<LookupOption>() ??
+                  <LookupOption>[],
+          hint: 'Select Drinking Habits',
+          onChanged: (value) => setState(() => _drinkingHabits = value),
+        ),
+        jsFieldGap,
+        JsSelect(
+          label: 'Smoking Habits',
+          value: _smokingHabits,
+          options:
+              (lookupProvider.lookupData['smokingHabits'] as List<dynamic>?)
+                      ?.cast<LookupOption>() ??
+                  <LookupOption>[],
+          hint: 'Select Smoking Habits',
+          onChanged: (value) => setState(() => _smokingHabits = value),
+        ),
+        // Assets Section
+        _caption('Assets'),
+        JsRadioRow(
+          label: 'Own a House?',
+          value: _ownAHouse,
+          options: yesNoOptions,
+          onChanged: (value) => setState(() => _ownAHouse = value),
+        ),
+        jsFieldGap,
+        JsRadioRow(
+          label: 'Own A Car?',
+          value: _ownACar,
+          options: yesNoOptions,
+          onChanged: (value) => setState(() => _ownACar = value),
+        ),
+        jsFieldGap,
+        JsRadioRow(
+          label: 'Open To Pets?',
+          value: _openToPets,
+          options: yesNoOptions,
+          onChanged: (value) => setState(() => _openToPets = value),
+        ),
+        // Other Life Style Preferences
+        _caption('Other Life Style Preferences'),
+        JsMultiSelect(
+          label: 'Language Known',
+          values: _languages,
+          options: languagesOptions,
+          hint: 'Select languages',
+          onChanged: (values) => setState(() => _languages = values),
+        ),
+        jsFieldGap,
+        JsMultiSelect(
+          label: 'Hobbies',
+          values: _hobbies,
+          options: hobbiesOptions,
+          hint: 'Select hobbies',
+          onChanged: (values) => setState(() => _hobbies = values),
+        ),
+        jsFieldGap,
+        JsMultiSelect(
+          label: 'Interests',
+          values: _interest,
+          options: interestsOptions,
+          hint: 'Select interests',
+          onChanged: (values) => setState(() => _interest = values),
+        ),
+        jsFieldGap,
+        JsTextField(
+          controller: _foodICookController,
+          label: 'Food I Cook',
+          hint: 'Enter food you cook',
+        ),
+        jsFieldGap,
+        JsMultiSelect(
+          label: 'Favourite Music',
+          values: _favMusic,
+          options: musicOptions,
+          hint: 'Select favourite music',
+          onChanged: (values) => setState(() => _favMusic = values),
+        ),
+        jsFieldGap,
+        JsTextField(
+          controller: _favReadController,
+          label: 'Favourite Read',
+          hint: 'Enter favourite read',
+        ),
+        jsFieldGap,
+        JsMultiSelect(
+          label: 'Dress Style',
+          values: _dress,
+          options: dressOptions,
+          hint: 'Select dress style',
+          onChanged: (values) => setState(() => _dress = values),
+        ),
+        jsFieldGap,
+        JsMultiSelect(
+          label: 'Sports',
+          values: _sports,
+          options: sportsOptions,
+          hint: 'Select sports',
+          onChanged: (values) => setState(() => _sports = values),
+        ),
+        jsFieldGap,
+        JsMultiSelect(
+          label: 'Favourite Books',
+          values: _books,
+          options: booksOptions,
+          hint: 'Select favourite books',
+          onChanged: (values) => setState(() => _books = values),
+        ),
+        jsFieldGap,
+        JsMultiSelect(
+          label: 'Favourite Cuisine',
+          values: _cuisine,
+          options: cuisineOptions,
+          hint: 'Select favourite cuisine',
+          onChanged: (values) => setState(() => _cuisine = values),
+        ),
+        jsFieldGap,
+        JsTextField(
+          controller: _moviesController,
+          label: 'Favourite Movies',
+          hint: 'Enter favourite movies',
+        ),
+        jsFieldGap,
+        JsTextField(
+          controller: _favTVShowController,
+          label: 'Favourite TV Show',
+          hint: 'Enter favourite TV show',
+        ),
+        jsFieldGap,
+        JsTextField(
+          controller: _vacayDestinationController,
+          label: 'Vacation Destination',
+          hint: 'Enter vacation destination',
+        ),
+      ],
     );
   }
+
+  /// Small grey caption between groups of fields.
+  Widget _caption(String text, {bool first = false}) => Padding(
+        padding: EdgeInsets.only(top: first ? 0 : 34, bottom: 18),
+        child: Text(
+          text.toUpperCase(),
+          style: const TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 0.6,
+            color: Js.muted,
+          ),
+        ),
+      );
 }
-
-
-
-

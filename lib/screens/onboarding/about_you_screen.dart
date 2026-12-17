@@ -6,6 +6,9 @@ import '../../services/auth_service.dart';
 import '../../services/profile_service.dart';
 import '../../services/api_client.dart';
 import '../../theme/colors.dart';
+import '../../theme/js.dart';
+import 'onboarding_ui.dart';
+import '../../member/widgets/photo_flow.dart';
 
 class AboutYouScreen extends StatefulWidget {
   const AboutYouScreen({super.key});
@@ -82,16 +85,9 @@ class _AboutYouScreenState extends State<AboutYouScreen> {
 
   Future<void> _pickImage({required ImageSource source}) async {
     try {
-      final ImagePicker picker = ImagePicker();
-      final XFile? image = await picker.pickImage(
-        source: source,
-        maxWidth: 1920,
-        maxHeight: 1920,
-        imageQuality: 85,
-      );
+      final file = await pickProfilePhoto(context, source: source);
 
-      if (image != null) {
-        final file = File(image.path);
+      if (file != null) {
         final fileSize = await file.length();
 
         // Check file size (5MB limit)
@@ -280,466 +276,211 @@ class _AboutYouScreenState extends State<AboutYouScreen> {
     }
   }
 
-  Widget _buildLabel(String text, {bool isRequired = false}) {
-    return Text.rich(
-      TextSpan(
-        text: text,
-        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              fontWeight: FontWeight.w500,
+  void _openUploadModal() {
+    setState(() {
+      _uploadModalOpen = true;
+      _selectedFile = null;
+      _uploadError = null;
+    });
+  }
+
+  Widget _buildPhotoBox() {
+    return GestureDetector(
+      onTap: _openUploadModal,
+      child: Container(
+        height: 192,
+        width: double.infinity,
+        decoration: BoxDecoration(
+          color: Js.greyBg,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: _uploadedImageUrl != null
+            ? Stack(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(16),
+                    child: Image.file(
+                      File(_uploadedImageUrl!),
+                      width: double.infinity,
+                      height: double.infinity,
+                      fit: BoxFit.cover,
+                    ),
+                  ),
+                  Positioned(
+                    top: 8,
+                    right: 8,
+                    child: Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                        color: Colors.black54,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: const Icon(Icons.edit, color: Colors.white, size: 16),
+                    ),
+                  ),
+                ],
+              )
+            : const Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.add_a_photo_outlined, size: 44, color: Js.muted),
+                  SizedBox(height: 10),
+                  Text('Add a photo to get more responses', style: Js.small),
+                ],
+              ),
+      ),
+    );
+  }
+
+  Widget _buildUploadModal() {
+    return Positioned.fill(
+      child: Material(
+        color: Colors.black54,
+        child: Center(
+          child: Container(
+            margin: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(24),
             ),
-        children: isRequired
-            ? [
-                const TextSpan(
-                  text: ' *',
-                  style: TextStyle(color: AppColors.primary),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text('Image Upload', style: Js.h2, textAlign: TextAlign.center),
+                const SizedBox(height: 16),
+                // Preview area
+                Container(
+                  height: 192,
+                  width: double.infinity,
+                  decoration: BoxDecoration(
+                    color: Js.greyBg,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: _selectedFile != null
+                      ? ClipRRect(
+                          borderRadius: BorderRadius.circular(16),
+                          child: Image.file(_selectedFile!, fit: BoxFit.cover),
+                        )
+                      : const Center(
+                          child: Icon(Icons.person_outline, size: 56, color: Js.muted),
+                        ),
                 ),
-              ]
-            : null,
+                const SizedBox(height: 16),
+                // Image source selection buttons
+                Row(
+                  children: [
+                    Expanded(
+                      child: JsButton(
+                        'Gallery',
+                        outlined: true,
+                        onPressed: () => _pickImage(source: ImageSource.gallery),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: JsButton(
+                        'Camera',
+                        outlined: true,
+                        onPressed: () => _pickImage(source: ImageSource.camera),
+                      ),
+                    ),
+                  ],
+                ),
+                if (_selectedFile != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    _selectedFile!.path.split('/').last,
+                    style: Js.small,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+                const SizedBox(height: 16),
+                // Upload button
+                JsButton(
+                  'Upload Image',
+                  busy: _isUploadingImage,
+                  onPressed: _isUploadingImage || _selectedFile == null ? null : _uploadImage,
+                ),
+                const SizedBox(height: 8),
+                // Cancel button
+                TextButton(
+                  onPressed: () {
+                    setState(() {
+                      _uploadModalOpen = false;
+                      _selectedFile = null;
+                      _uploadError = null;
+                    });
+                  },
+                  style: TextButton.styleFrom(foregroundColor: Js.muted),
+                  child: const Text('Cancel'),
+                ),
+                if (_uploadError != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    _uploadError!,
+                    style: const TextStyle(color: AppColors.error, fontSize: 12),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Scaffold(
-      body: SafeArea(
-        child: _isLoading
-            ? const Center(child: CircularProgressIndicator())
-            : Stack(
-                children: [
-                  SingleChildScrollView(
-                    padding: const EdgeInsets.all(16),
-                    child: Form(
-                      key: _formKey,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          // Progress indicator
-                          Container(
-                            height: 2,
-                            decoration: BoxDecoration(
-                              color: theme.dividerColor.withOpacity(0.3),
-                              borderRadius: BorderRadius.circular(1),
-                            ),
-                            child: FractionallySizedBox(
-                              widthFactor: 7 / 7,
-                              alignment: Alignment.centerLeft,
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  gradient: const LinearGradient(
-                                    colors: AppColors.gradientColors,
-                                  ),
-                                  borderRadius: BorderRadius.circular(1),
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-                          // Step indicator
-                          Text(
-                            'STEP 7 OF 7',
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              letterSpacing: 2,
-                              color: AppColors.primary,
-                            ),
-                            textAlign: TextAlign.center,
-                          ),
-                          const SizedBox(height: 8),
-                          // Title
-                          Text(
-                            'About you',
-                            style: theme.textTheme.headlineSmall?.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
-                            textAlign: TextAlign.center,
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            'Complete your profile by adding a photo and a short bio.',
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color:
-                                  theme.colorScheme.onSurface.withOpacity(0.7),
-                            ),
-                            textAlign: TextAlign.center,
-                          ),
-                          const SizedBox(height: 32),
-                          // Profile Picture Upload Section
-                          Container(
-                            padding: const EdgeInsets.all(20),
-                            decoration: BoxDecoration(
-                              color: theme.cardColor.withOpacity(0.5),
-                              borderRadius: BorderRadius.circular(24),
-                              border: Border.all(
-                                color: theme.dividerColor,
-                                style: BorderStyle.solid,
-                                width: 2,
-                              ),
-                            ),
-                            child: Column(
-                              children: [
-                                _buildLabel('Profile picture',
-                                    isRequired: true),
-                                const SizedBox(height: 16),
-                                GestureDetector(
-                                  onTap: () {
-                                    setState(() {
-                                      _uploadModalOpen = true;
-                                      _selectedFile = null;
-                                      _uploadError = null;
-                                    });
-                                  },
-                                  child: Container(
-                                    height: 192,
-                                    width: double.infinity,
-                                    decoration: BoxDecoration(
-                                      color: theme.cardColor,
-                                      borderRadius: BorderRadius.circular(16),
-                                      border: Border.all(
-                                        color: theme.dividerColor,
-                                      ),
-                                    ),
-                                    child: _uploadedImageUrl != null
-                                        ? Stack(
-                                            children: [
-                                              ClipRRect(
-                                                borderRadius:
-                                                    BorderRadius.circular(14),
-                                                child: Image.file(
-                                                  File(_uploadedImageUrl!),
-                                                  width: double.infinity,
-                                                  height: double.infinity,
-                                                  fit: BoxFit.cover,
-                                                ),
-                                              ),
-                                              Positioned(
-                                                top: 8,
-                                                right: 8,
-                                                child: Container(
-                                                  padding:
-                                                      const EdgeInsets.all(4),
-                                                  decoration: BoxDecoration(
-                                                    color: Colors.black54,
-                                                    borderRadius:
-                                                        BorderRadius.circular(
-                                                            8),
-                                                  ),
-                                                  child: const Icon(
-                                                    Icons.edit,
-                                                    color: Colors.white,
-                                                    size: 16,
-                                                  ),
-                                                ),
-                                              ),
-                                            ],
-                                          )
-                                        : Column(
-                                            mainAxisAlignment:
-                                                MainAxisAlignment.center,
-                                            children: [
-                                              Icon(
-                                                Icons.add,
-                                                size: 48,
-                                                color: AppColors.primary,
-                                              ),
-                                              const SizedBox(height: 8),
-                                              Text(
-                                                'Upload',
-                                                style: theme
-                                                    .textTheme.bodyMedium
-                                                    ?.copyWith(
-                                                  color: theme.textTheme
-                                                      .bodySmall?.color,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                  ),
-                                ),
-                                if (_uploadedImageUrl != null) ...[
-                                  const SizedBox(height: 8),
-                                  TextButton(
-                                    onPressed: () {
-                                      setState(() {
-                                        _uploadModalOpen = true;
-                                        _selectedFile = null;
-                                        _uploadError = null;
-                                      });
-                                    },
-                                    child: Text(
-                                      'Change image',
-                                      style:
-                                          TextStyle(color: AppColors.primary),
-                                    ),
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: 24),
-                          // About Me (Bio) with character counter
-                          _buildLabel('Tell us about yourself'),
-                          const SizedBox(height: 8),
-                          TextFormField(
-                            controller: _aboutMeController,
-                            maxLines: 4,
-                            maxLength: 125,
-                            decoration: InputDecoration(
-                              hintText: 'Tell us about yourself',
-                              filled: true,
-                              fillColor: theme.cardColor,
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12),
-                                borderSide:
-                                    BorderSide(color: theme.dividerColor),
-                              ),
-                              enabledBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12),
-                                borderSide:
-                                    BorderSide(color: theme.dividerColor),
-                              ),
-                              focusedBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12),
-                                borderSide: BorderSide(
-                                    color: AppColors.primary, width: 2),
-                              ),
-                              counterText:
-                                  '${_aboutMeController.text.length}/125',
-                            ),
-                            style: TextStyle(
-                              color: theme.textTheme.bodyLarge?.color,
-                            ),
-                            onChanged: (value) {
-                              setState(() {}); // Update counter
-                            },
-                          ),
-                          const SizedBox(height: 32),
-                          // Create my profile button
-                          Container(
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(999),
-                              gradient: const LinearGradient(
-                                colors: AppColors.gradientColors,
-                              ),
-                            ),
-                            child: ElevatedButton(
-                              onPressed: _isSubmitting ? null : _handleSubmit,
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: Colors.transparent,
-                                shadowColor: Colors.transparent,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 32,
-                                  vertical: 12,
-                                ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(999),
-                                ),
-                              ),
-                              child: _isSubmitting
-                                  ? const SizedBox(
-                                      height: 20,
-                                      width: 20,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        valueColor:
-                                            AlwaysStoppedAnimation<Color>(
-                                                Colors.white),
-                                      ),
-                                    )
-                                  : const Text(
-                                      'Create my profile',
-                                      style: TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          // Back button
-                          TextButton(
-                            onPressed: () {
-                              context.go('/partner-preference');
-                            },
-                            child: const Text('← Back'),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  // Upload Modal
-                  if (_uploadModalOpen)
-                    Container(
-                      color: Colors.black54,
-                      child: Center(
-                        child: Container(
-                          margin: const EdgeInsets.all(16),
-                          padding: const EdgeInsets.all(24),
-                          decoration: BoxDecoration(
-                            color: theme.cardColor,
-                            borderRadius: BorderRadius.circular(24),
-                          ),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                'Image Upload',
-                                style: theme.textTheme.titleLarge?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              const SizedBox(height: 16),
-                              // Preview area
-                              Container(
-                                height: 192,
-                                width: double.infinity,
-                                decoration: BoxDecoration(
-                                  color: theme.cardColor.withOpacity(0.5),
-                                  borderRadius: BorderRadius.circular(16),
-                                  border: Border.all(
-                                    color: theme.dividerColor,
-                                    style: BorderStyle.solid,
-                                  ),
-                                ),
-                                child: _selectedFile != null
-                                    ? ClipRRect(
-                                        borderRadius: BorderRadius.circular(14),
-                                        child: Image.file(
-                                          _selectedFile!,
-                                          fit: BoxFit.cover,
-                                        ),
-                                      )
-                                    : const SizedBox(),
-                              ),
-                              const SizedBox(height: 16),
-                              // Image source selection buttons
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: ElevatedButton.icon(
-                                      onPressed: () => _pickImage(
-                                          source: ImageSource.gallery),
-                                      icon: const Icon(Icons.photo_library),
-                                      label: const Text('Gallery'),
-                                      style: ElevatedButton.styleFrom(
-                                        backgroundColor: theme.cardColor,
-                                        foregroundColor: AppColors.primary,
-                                        side: BorderSide(
-                                            color: AppColors.primary, width: 2),
-                                        padding: const EdgeInsets.symmetric(
-                                            vertical: 12),
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: ElevatedButton.icon(
-                                      onPressed: () => _pickImage(
-                                          source: ImageSource.camera),
-                                      icon: const Icon(Icons.camera_alt),
-                                      label: const Text('Camera'),
-                                      style: ElevatedButton.styleFrom(
-                                        backgroundColor: theme.cardColor,
-                                        foregroundColor: AppColors.primary,
-                                        side: BorderSide(
-                                            color: AppColors.primary, width: 2),
-                                        padding: const EdgeInsets.symmetric(
-                                            vertical: 12),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              if (_selectedFile != null) ...[
-                                const SizedBox(height: 8),
-                                Text(
-                                  _selectedFile!.path.split('/').last,
-                                  style: theme.textTheme.bodySmall,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ],
-                              const SizedBox(height: 16),
-                              // Upload button
-                              Container(
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(999),
-                                  gradient: const LinearGradient(
-                                    colors: AppColors.gradientColors,
-                                  ),
-                                ),
-                                child: ElevatedButton(
-                                  onPressed:
-                                      _isUploadingImage || _selectedFile == null
-                                          ? null
-                                          : _uploadImage,
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: Colors.transparent,
-                                    shadowColor: Colors.transparent,
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 32,
-                                      vertical: 12,
-                                    ),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(999),
-                                    ),
-                                  ),
-                                  child: _isUploadingImage
-                                      ? const SizedBox(
-                                          height: 20,
-                                          width: 20,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 2,
-                                            valueColor:
-                                                AlwaysStoppedAnimation<Color>(
-                                                    Colors.white),
-                                          ),
-                                        )
-                                      : const Text(
-                                          'Upload Image',
-                                          style: TextStyle(
-                                            color: Colors.white,
-                                            fontSize: 16,
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                        ),
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              // Cancel button
-                              TextButton(
-                                onPressed: () {
-                                  setState(() {
-                                    _uploadModalOpen = false;
-                                    _selectedFile = null;
-                                    _uploadError = null;
-                                  });
-                                },
-                                child: const Text('Cancel'),
-                              ),
-                              if (_uploadError != null) ...[
-                                const SizedBox(height: 8),
-                                Text(
-                                  _uploadError!,
-                                  style: TextStyle(
-                                    color: AppColors.error,
-                                    fontSize: 12,
-                                  ),
-                                  textAlign: TextAlign.center,
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
+    return Stack(
+      children: [
+        OnboardingFrame(
+          step: 7,
+          formKey: _formKey,
+          loading: _isLoading,
+          title: 'About you',
+          subtitle: 'Complete your profile by adding a photo and a short bio.',
+          onBack: () => context.go('/partner-preference'),
+          nextLabel: 'Create my profile',
+          busy: _isSubmitting,
+          onNext: _handleSubmit,
+          children: [
+            OSection(title: 'Profile photo', children: [
+              const OLabel('Profile picture', required: true),
+              _buildPhotoBox(),
+              const SizedBox(height: 12),
+              JsButton(
+                _uploadedImageUrl != null ? 'Change image' : 'Add photo',
+                outlined: true,
+                onPressed: _openUploadModal,
               ),
-      ),
+            ]),
+            oGap,
+            OSection(title: 'About me', children: [
+              const OLabel('Tell us about yourself'),
+              TextFormField(
+                controller: _aboutMeController,
+                maxLines: 4,
+                maxLength: 125,
+                decoration: InputDecoration(
+                  hintText: 'Tell us about yourself',
+                  counterText: '${_aboutMeController.text.length}/125',
+                ),
+                style: const TextStyle(color: Js.ink, fontSize: 16),
+                onChanged: (value) {
+                  setState(() {}); // Update counter
+                },
+              ),
+            ]),
+          ],
+        ),
+        // Upload Modal
+        if (!_isLoading && _uploadModalOpen) _buildUploadModal(),
+      ],
     );
   }
 }

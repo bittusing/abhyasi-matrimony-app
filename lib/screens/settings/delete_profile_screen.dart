@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 import '../../theme/colors.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/auth_service.dart';
+import '../../member/widgets/js_form.dart';
+import '../../theme/js.dart';
 
 class DeleteProfileScreen extends StatefulWidget {
   const DeleteProfileScreen({super.key});
@@ -76,7 +78,8 @@ class _DeleteProfileScreenState extends State<DeleteProfileScreen> {
         );
         final authProvider = Provider.of<AuthProvider>(context, listen: false);
         await authProvider.logout();
-        context.go('/login');
+        if (!mounted) return;
+        context.go('/welcome');
       }
     } catch (e) {
       _showError(e.toString());
@@ -89,201 +92,116 @@ class _DeleteProfileScreenState extends State<DeleteProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Scaffold(
-      appBar: AppBar(
+    return Theme(
+      data: jsFormTheme(Theme.of(context)),
+      child: Scaffold(
         backgroundColor: Colors.white,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.black),
-          onPressed: () {
-            if (Navigator.of(context).canPop()) {
-              Navigator.of(context).pop();
-            } else {
-              context.go('/');
-            }
-          },
-        ),
-        title: const Text(
-          'Delete Profile',
-          style: TextStyle(
-            color: Colors.black,
-            fontSize: 18,
-            fontWeight: FontWeight.w600,
+        appBar: AppBar(
+          backgroundColor: Colors.white,
+          surfaceTintColor: Colors.white,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          leading: IconButton(
+            tooltip: 'Back',
+            icon: const Icon(Icons.arrow_back_ios_new, size: 20, color: Js.ink),
+            onPressed: () {
+              if (Navigator.of(context).canPop()) {
+                Navigator.of(context).pop();
+              } else {
+                context.go('/');
+              }
+            },
           ),
         ),
-        centerTitle: true,
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
+        body: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
           children: [
-            // Warning Card
-            Container(
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: AppColors.error.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: AppColors.error.withOpacity(0.3)),
-              ),
-              child: Column(
-                children: [
-                  const Icon(
-                    Icons.warning_amber_rounded,
-                    size: 64,
-                    color: AppColors.error,
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'Delete Your Profile?',
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.error,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'This action cannot be undone. All your data, matches, and conversations will be permanently deleted.',
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.bodyMedium,
-                  ),
-                ],
-              ),
+            const Text('Delete Profile', style: Js.h1),
+            const SizedBox(height: 10),
+            const Text(
+              'This action cannot be undone. All your data, matches, and conversations will be permanently deleted.',
+              style: TextStyle(fontSize: 15, color: Js.muted, height: 1.4),
             ),
-            const SizedBox(height: 24),
-            // Form
-            Container(
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: theme.cardColor,
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: theme.dividerColor),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Why are you deleting your profile?',
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  ..._reasons.map((reason) {
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: InkWell(
-                        onTap: () =>
-                            setState(() => _selectedReason = reason['id']),
-                        borderRadius: BorderRadius.circular(16),
-                        child: Container(
-                          padding: const EdgeInsets.all(16),
-                          decoration: BoxDecoration(
-                            border: Border.all(
-                              color: _selectedReason == reason['id']
-                                  ? AppColors.primary
-                                  : theme.dividerColor,
-                              width: _selectedReason == reason['id'] ? 2 : 1,
-                            ),
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                          child: Row(
-                            children: [
-                              Radio<int>(
-                                value: reason['id'],
-                                groupValue: _selectedReason,
-                                onChanged: (value) =>
-                                    setState(() => _selectedReason = value),
-                                activeColor: AppColors.primary,
-                              ),
-                              Expanded(
-                                child: Text(
-                                  reason['label'],
-                                  style: theme.textTheme.bodyMedium,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    );
-                  }),
-                  const SizedBox(height: 24),
-                  Text(
-                    'Additional comments (optional)',
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  TextFormField(
-                    controller: _commentController,
-                    maxLines: 3,
-                    maxLength: 300,
-                    decoration: const InputDecoration(
-                      hintText:
-                          'Share any feedback that could help us improve.',
-                      alignLabelWithHint: true,
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                  Row(
+            const SizedBox(height: 28),
+            const Text(
+              'Why are you deleting your profile?',
+              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: Js.ink),
+            ),
+            const SizedBox(height: 6),
+            ..._reasons.map((reason) {
+              final on = _selectedReason == reason['id'];
+              return InkWell(
+                onTap: () => setState(() => _selectedReason = reason['id']),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 9),
+                  child: Row(
                     children: [
-                      Checkbox(
-                        value: _confirmed,
-                        onChanged: (value) =>
-                            setState(() => _confirmed = value ?? false),
-                        activeColor: AppColors.error,
+                      Icon(
+                        on ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+                        color: on ? Js.red : const Color(0xFF9AA1AC),
+                        size: 24,
                       ),
+                      const SizedBox(width: 12),
                       Expanded(
                         child: Text(
-                          'I understand that this action is irreversible and all my data will be permanently deleted.',
-                          style: theme.textTheme.bodySmall,
+                          reason['label'],
+                          style: TextStyle(
+                            fontSize: 16,
+                            color: on ? Js.ink : Js.text,
+                            fontWeight: on ? FontWeight.w600 : FontWeight.w400,
+                          ),
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 24),
+                ),
+              );
+            }),
+            const SizedBox(height: 22),
+            JsTextField(
+              controller: _commentController,
+              label: 'Additional comments (optional)',
+              hint: 'Share any feedback that could help us improve.',
+              maxLines: 3,
+              maxLength: 300,
+            ),
+            const SizedBox(height: 14),
+            InkWell(
+              onTap: () => setState(() => _confirmed = !_confirmed),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                   SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton(
-                      onPressed: _isDeleting ? null : _deleteProfile,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.error,
-                        foregroundColor: Colors.white,
-                      ),
-                      child: _isDeleting
-                          ? const SizedBox(
-                              height: 20,
-                              width: 20,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                valueColor:
-                                    AlwaysStoppedAnimation<Color>(Colors.white),
-                              ),
-                            )
-                          : const Text('Delete My Profile'),
+                    width: 24,
+                    height: 24,
+                    child: Checkbox(
+                      value: _confirmed,
+                      onChanged: (value) => setState(() => _confirmed = value ?? false),
+                      activeColor: Js.red,
+                      side: const BorderSide(color: Color(0xFF9AA1AC), width: 1.6),
                     ),
                   ),
-                  const SizedBox(height: 16),
-                  SizedBox(
-                    width: double.infinity,
-                    child: TextButton(
-                      onPressed: () {
-                        if (Navigator.canPop(context)) {
-                          context.pop();
-                        } else {
-                          context.go('/');
-                        }
-                      },
-                      child: const Text('Cancel'),
+                  const SizedBox(width: 12),
+                  const Expanded(
+                    child: Text(
+                      'I understand that this action is irreversible and all my data will be permanently deleted.',
+                      style: TextStyle(fontSize: 14, color: Js.text, height: 1.4),
                     ),
                   ),
                 ],
               ),
             ),
           ],
+        ),
+        bottomNavigationBar: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 14),
+            child: JsButton(
+              'Delete My Profile',
+              busy: _isDeleting,
+              onPressed: _deleteProfile,
+            ),
+          ),
         ),
       ),
     );

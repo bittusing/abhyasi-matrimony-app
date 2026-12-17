@@ -1,6 +1,9 @@
 import '../config/api_config.dart';
 import '../models/profile_models.dart';
-import '../services/static_data_service.dart';
+
+/// The member number as it is shown everywhere, for example ABH-1234567
+String formatProfileId(dynamic number) =>
+    number == null || number.toString().isEmpty ? '' : 'ABH-$number';
 
 /// Get gender-based placeholder image
 String getGenderPlaceholder(String? gender) {
@@ -52,120 +55,50 @@ Map<String, dynamic> transformProfile(
     age = apiProfile.age;
   }
 
-  // Get location labels - use static data for cities, states, countries (fast, no API call)
-  String location = '';
-  final staticDataService = StaticDataService.instance;
-
-  String? cityLabel;
-  if (apiProfile.city != null && apiProfile.city!.isNotEmpty) {
-    // Try static data first (fast, synchronous if already loaded)
-    if (staticDataService.isCitiesLoaded) {
-      cityLabel = staticDataService.getCityLabel(apiProfile.city);
-    }
-
-    // Fallback to lookup data if static data doesn't have it or not loaded yet
-    if (cityLabel == null && lookupData != null) {
-      cityLabel = _getLabelFromLookup(lookupData, 'city', apiProfile.city);
-    }
-  }
-
-  String? stateLabel;
-  if (apiProfile.state != null && apiProfile.state!.isNotEmpty) {
-    // Try static data first (fast, synchronous if already loaded)
-    if (staticDataService.isStatesLoaded) {
-      stateLabel = staticDataService.getStateLabel(apiProfile.state);
-    }
-
-    // If static data doesn't have it and we have country, try to fetch states for that country
-    // Note: This would require async call, so we skip it for now and rely on static data
-    // Fallback to lookup data if static data doesn't have it or not loaded yet
-    if (stateLabel == null && lookupData != null) {
-      stateLabel = _getLabelFromLookup(lookupData, 'state', apiProfile.state);
-    }
-  }
-
+  final labels = apiProfile.labels;
   String? countryLabel;
-  if (apiProfile.country != null && apiProfile.country!.isNotEmpty) {
-    // Try static data first (fast, synchronous if already loaded)
-    if (staticDataService.isCountriesLoaded) {
-      countryLabel = staticDataService.getCountryLabel(apiProfile.country);
-    }
-
-    // Fallback to countries list if provided
-    if (countryLabel == null && countries != null) {
-      try {
-        final country = countries.firstWhere(
-          (c) => c.value?.toString() == apiProfile.country?.toString(),
-        );
-        countryLabel = country.label;
-      } catch (_) {
-        // Country not found in list
-      }
-    }
-
-    // Final fallback to lookup data if static data doesn't have it or not loaded yet
-    if (countryLabel == null && lookupData != null) {
-      countryLabel = _getLabelFromLookup(
-        lookupData,
-        'country',
-        apiProfile.country,
-      );
+  for (final country in countries ?? const <LookupOption>[]) {
+    if (country.value?.toString() == apiProfile.country) {
+      countryLabel = country.label;
+      break;
     }
   }
+  // The server sends the names of city and state. A bare code says nothing, so it is not shown.
+  final location = [labels['city'], labels['state'], countryLabel]
+      .where((s) => s != null && s.toString().isNotEmpty)
+      .join(', ');
 
-  // Use labels if available, otherwise fallback to raw values
-  final cityDisplay = cityLabel ?? apiProfile.city;
-  final stateDisplay = stateLabel ?? apiProfile.state;
-  final countryDisplay = countryLabel ?? apiProfile.country;
-
-  location = [
-    cityDisplay,
-    stateDisplay,
-    countryDisplay,
-  ].where((s) => s != null && s.isNotEmpty && s != 'Not Filled').join(', ');
-
-  // Get primary image
   String? imageUrl;
-  if (apiProfile.profilePic != null && apiProfile.profilePic!.isNotEmpty) {
-    final primaryPic = apiProfile.profilePic!.firstWhere(
-      (pic) =>
-          pic.s3Link != null &&
-          pic.s3Link!.isNotEmpty &&
-          pic.id != null &&
-          pic.id!.isNotEmpty,
-      orElse: () => apiProfile.profilePic!.first,
-    );
-    if (primaryPic.id != null && primaryPic.id!.isNotEmpty) {
-      final clientId = apiProfile.clientID ?? apiProfile.id ?? '';
-      imageUrl = buildImageUrl(clientId, primaryPic.id!);
-    }
+  final photos = (apiProfile.profilePic ?? const <ProfilePic>[])
+      .where((pic) => pic.id?.isNotEmpty ?? false);
+  if (photos.isNotEmpty) {
+    final primary =
+        photos.firstWhere((pic) => pic.primary, orElse: () => photos.first);
+    imageUrl = buildImageUrl(
+        apiProfile.clientID ?? apiProfile.id ?? '', primary.id!);
   }
 
   return {
     'id': apiProfile.clientID ?? apiProfile.id ?? '',
     'clientID': apiProfile.clientID ?? apiProfile.id ?? '',
-    'name': apiProfile.heartsId != null
-        ? 'HEARTS-${apiProfile.heartsId}'
-        : (apiProfile.name ?? 'Unknown'),
+    'name': apiProfile.displayName ?? formatProfileId(apiProfile.heartsId),
+    'profileId': formatProfileId(apiProfile.heartsId),
     'age': age ?? apiProfile.age ?? 0,
     'height': formatHeightInMeters(apiProfile.height),
     'location': location,
     'religion':
-        _getLabelFromLookup(lookupData, 'religion', apiProfile.religion) ??
-            (apiProfile.religion?.toString()),
-    'caste': _getCastLabel(apiProfile.caste, staticDataService, lookupData),
-    'cast': _getCastLabel(apiProfile.caste, staticDataService,
-        lookupData), // Also include 'cast' key for compatibility
-    'occupation':
-        _getLabelFromLookup(lookupData, 'occupation', apiProfile.occupation) ??
-            (apiProfile.occupation?.toString()),
-    'income': formatIncome(apiProfile.income),
-    'qualification': _getLabelFromLookup(
-          lookupData,
-          'qualification',
-          apiProfile.qualification,
-        ) ??
-        (apiProfile.qualification?.toString()),
+        _getLabelFromLookup(lookupData, 'religion', apiProfile.religion),
+    'caste': labels['caste'],
+    'occupation': labels['occupation'],
+    'income': labels['income'] ?? formatIncome(apiProfile.income),
+    'qualification': labels['qualification'],
+    'maritalStatus': labels['maritalStatus'],
+    'managedBy': labels['managedBy'],
+    'isVerified': apiProfile.isVerified,
+    'isPaid': apiProfile.isPaid,
+    'interestSent': apiProfile.sentInterest != null,
+    'isShortlisted': apiProfile.isShortlisted,
+    'lastActiveAt': apiProfile.lastActiveAt,
     'imageUrl': imageUrl,
     'heartsId': apiProfile.heartsId,
     'gender': apiProfile.gender,
@@ -189,33 +122,6 @@ String? _getLabelFromLookup(
   } catch (_) {
     return null;
   }
-}
-
-/// Get cast label from value using static data first, then lookup data
-String? _getCastLabel(
-  dynamic castValue,
-  StaticDataService staticDataService,
-  Map<String, List<LookupOption>>? lookupData,
-) {
-  if (castValue == null) return null;
-  final castValueStr = castValue.toString();
-  if (castValueStr.isEmpty) return null;
-
-  // Try static data first (fast, synchronous if already loaded)
-  if (staticDataService.isLookupsLoaded) {
-    final castLabel = staticDataService.getCastLabel(castValueStr);
-    if (castLabel != null && castLabel.isNotEmpty) {
-      return castLabel;
-    }
-  }
-
-  // Fallback to lookup data
-  if (lookupData != null) {
-    return _getLabelFromLookup(lookupData, 'casts', castValue);
-  }
-
-  // Final fallback to raw value
-  return castValueStr;
 }
 
 /// Format height from inches to feet'inches format

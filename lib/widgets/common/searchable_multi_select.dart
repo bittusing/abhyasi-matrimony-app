@@ -73,29 +73,19 @@ class _SearchableMultiSelectState extends State<SearchableMultiSelect> {
       children: [
         Text(
           widget.label,
-          style: TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w500,
-            color: theme.textTheme.bodyMedium?.color,
-          ),
+          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: Color(0xFF6B7280)),
         ),
         const SizedBox(height: 8),
         GestureDetector(
           onTap: widget.enabled ? _showModal : null,
           child: Container(
             width: double.infinity,
-            constraints: const BoxConstraints(
-              minHeight: 48,
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            constraints: const BoxConstraints(minHeight: 56),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
             decoration: BoxDecoration(
-              color: widget.enabled
-                  ? theme.cardColor
-                  : theme.cardColor.withOpacity(0.5),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: theme.dividerColor,
-              ),
+              color: widget.enabled ? Colors.white : const Color(0xFFF4F5F7),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: const Color(0xFFD7DBE2), width: 1.2),
             ),
             child: Row(
               children: [
@@ -103,10 +93,8 @@ class _SearchableMultiSelectState extends State<SearchableMultiSelect> {
                   child: Text(
                     getDisplayText(),
                     style: TextStyle(
-                      color: widget.values.isNotEmpty
-                          ? theme.textTheme.bodyLarge?.color
-                          : theme.textTheme.bodySmall?.color?.withOpacity(0.6),
-                      fontSize: 14,
+                      color: widget.values.isNotEmpty ? const Color(0xFF1E2533) : const Color(0xFFA0A6B1),
+                      fontSize: 16,
                     ),
                     overflow: TextOverflow.ellipsis,
                     maxLines: 1,

@@ -49,7 +49,7 @@ class _HeaderWidgetState extends State<HeaderWidget> {
       try {
         final provider =
             Provider.of<NotificationCountProvider>(context, listen: true);
-        displayCount = provider.counts.total;
+        displayCount = provider.unseen;
       } catch (_) {
         // Provider not available, use null
       }
