@@ -9,6 +9,7 @@ import '../../models/member_card.dart';
 import '../../providers/member_provider.dart';
 import '../../services/api_client.dart';
 import '../../services/member_api.dart';
+import '../verification/gold_badge_icon.dart';
 import '../../theme/js.dart';
 import '../widgets/member_actions.dart';
 import '../widgets/member_header.dart';
@@ -315,6 +316,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 const SizedBox(width: 6),
                 const Icon(Icons.verified, color: Color(0xFF4FA3F7), size: 24),
               ],
+              if (misc['goldBadge'] == true) ...[
+                const SizedBox(width: 6),
+                const GoldBadgeIcon(size: 25),
+              ],
             ]),
             const SizedBox(height: 8),
             Wrap(spacing: 6, alignment: WrapAlignment.center, children: [
@@ -510,6 +515,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
         _row(Icons.work_outline, v(career['occupation']),
             sub: [v(career['organisationName']), v(career['employed_in'])].whereType<String>().join(' | ')),
         _row(Icons.currency_rupee, v(career['income']) == null ? null : 'Earns ${career['income']} per annum'),
+        // Only there when the contact details are open to the viewer (or on one's own profile).
+        _row(Icons.link, v(career['linkedInUrl'])?.replaceFirst(RegExp(r'^https?://(www\.)?'), ''), sub: 'LinkedIn'),
         _row(
             Icons.flight_takeoff,
             v(career['interestedInSettlingAbroad']) == null
@@ -525,6 +532,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
         if (v(fam['aboutMyFamily']) != null) _para(fam['aboutMyFamily']),
         _row(
             Icons.home_outlined, v(fam['familyBasedOutOf']) == null ? null : 'Based out of ${fam['familyBasedOutOf']}'),
+        _row(Icons.home_work_outlined,
+            v(fam['familyOriginallyFrom']) == null ? null : 'Originally from ${fam['familyOriginallyFrom']}'),
         _row(Icons.account_balance_wallet_outlined,
             v(fam['familyIncome']) == null ? null : 'Household income - ${fam['familyIncome']}'),
         _row(Icons.groups_outlined,
@@ -538,6 +547,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
       _section(k('Horoscope'), 'Horoscope', [
         _kundliCard(),
         _row(Icons.brightness_3_outlined, v(kundali['manglik'])),
+        _row(
+            Icons.push_pin_outlined,
+            switch (v(kundali['horoscopeMatch'])) {
+              'must' => 'Horoscope match is must',
+              'not_necessary' => 'Horoscope match is not necessary',
+              _ => null,
+            }),
         _row(
             Icons.auto_awesome_outlined,
             [

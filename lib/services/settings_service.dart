@@ -8,8 +8,8 @@ class SiteSettings {
   final String supportPhone;
 
   const SiteSettings({
-    this.supportEmail = 'support@abhyasimatrimony.com',
-    this.supportPhone = '+91-9450312512',
+    this.supportEmail = 'abhyasihelpdesk@gmail.com',
+    this.supportPhone = '+91-7348447815',
   });
 
   Uri get emailUri => Uri(scheme: 'mailto', path: supportEmail);

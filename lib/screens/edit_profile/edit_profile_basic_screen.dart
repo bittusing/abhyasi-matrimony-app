@@ -134,18 +134,14 @@ class _EditProfileBasicScreenState extends State<EditProfileBasicScreen> {
     try {
       final payload = <String, dynamic>{
         if (_religion != null && _religion!.isNotEmpty) 'religion': _religion,
-        if (_residentialStatus != null && _residentialStatus!.isNotEmpty)
-          'residentialStatus': _residentialStatus,
-        if (_motherTongue != null && _motherTongue!.isNotEmpty)
-          'motherTongue': _motherTongue,
+        if (_residentialStatus != null && _residentialStatus!.isNotEmpty) 'residentialStatus': _residentialStatus,
+        if (_motherTongue != null && _motherTongue!.isNotEmpty) 'motherTongue': _motherTongue,
         if (_country != null && _country!.isNotEmpty) 'country': _country,
         if (_state != null && _state!.isNotEmpty) 'state': _state,
         if (_city != null && _city!.isNotEmpty) 'city': _city,
-        if (_income != null && _income!.isNotEmpty)
-          'income': int.tryParse(_income!) ?? _income,
+        if (_income != null && _income!.isNotEmpty) 'income': int.tryParse(_income!) ?? _income,
         if (_caste != null && _caste!.isNotEmpty) 'cast': _caste,
-        if (_height != null && _height!.isNotEmpty)
-          'height': int.tryParse(_height!) ?? _height,
+        if (_height != null && _height!.isNotEmpty) 'height': int.tryParse(_height!) ?? _height,
         'section': 'basic',
       };
 
@@ -159,7 +155,7 @@ class _EditProfileBasicScreenState extends State<EditProfileBasicScreen> {
               backgroundColor: Colors.green,
             ),
           );
-          context.go('/my-profile');
+          context.canPop() ? context.pop() : context.go('/my-profile');
         }
       } else {
         throw Exception(response['message']?.toString() ?? 'Failed to update profile');
@@ -201,8 +197,7 @@ class _EditProfileBasicScreenState extends State<EditProfileBasicScreen> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Text(_error ?? 'Failed to load profile',
-                  style: const TextStyle(color: AppColors.error)),
+              Text(_error ?? 'Failed to load profile', style: const TextStyle(color: AppColors.error)),
               const SizedBox(height: 16),
               ElevatedButton(
                 onPressed: _loadData,
@@ -271,8 +266,7 @@ class _EditProfileBasicScreenState extends State<EditProfileBasicScreen> {
                     value: _residentialStatus,
                     options: lookupProvider.residentialStatuses,
                     hint: 'Select Residential Status',
-                    onChanged: (value) =>
-                        setState(() => _residentialStatus = value),
+                    onChanged: (value) => setState(() => _residentialStatus = value),
                   ),
                   const SizedBox(height: 16),
                   SearchableDropdown(
@@ -280,8 +274,7 @@ class _EditProfileBasicScreenState extends State<EditProfileBasicScreen> {
                     value: _motherTongue,
                     options: lookupProvider.motherTongues,
                     hint: 'Select Mother Tongue',
-                    onChanged: (value) =>
-                        setState(() => _motherTongue = value),
+                    onChanged: (value) => setState(() => _motherTongue = value),
                   ),
                   const SizedBox(height: 16),
                   SearchableDropdown(
@@ -374,8 +367,7 @@ class _EditProfileBasicScreenState extends State<EditProfileBasicScreen> {
                           width: 20,
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
-                            valueColor:
-                                AlwaysStoppedAnimation<Color>(Colors.white),
+                            valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
                           ),
                         )
                       : const Text(

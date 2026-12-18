@@ -17,6 +17,9 @@ import '../../member/profile/profile_screen.dart';
 import '../../member/widgets/vibes.dart';
 import '../../member/biodata/biodata_row.dart';
 import '../../member/prompts/prompts_card.dart';
+import '../../member/profile_fields.dart';
+import '../../member/verification/gold_badge_banner.dart';
+import '../../member/verification/gold_badge_icon.dart';
 
 /// My Profile / Edit Profile, laid out like the reference app's own-profile page:
 /// photo with "Add photos", a completion card, then one white card per section with
@@ -104,10 +107,16 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   void initState() {
     super.initState();
     _loadProfile();
+    ProfileService.profileChanged.addListener(_onProfileChanged);
+  }
+
+  void _onProfileChanged() {
+    if (mounted) _loadProfile(silent: true);
   }
 
   @override
   void dispose() {
+    ProfileService.profileChanged.removeListener(_onProfileChanged);
     _scroll.dispose();
     super.dispose();
   }
@@ -627,6 +636,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           [_p(career['organisationName'], 'Organisation Name')],
         ]),
         _row('Interested in settling abroad?', _formatYesNo(career['interestedInSettlingAbroad'])),
+        _row('LinkedIn URL', career['linkedInUrl']),
       ]),
       _Sec('Family', Icons.groups_outlined, '/edit-family', _keyFor('family'), [
         _row('About My Family', family['aboutMyFamily'] ?? family['aboutFamily']),
@@ -651,6 +661,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             Provider.of<LookupProvider>(context, listen: false)
                     .getCountryLabel(family['familyBasedOutOf'] ?? misc['country']) ??
                 family['familyBasedOutOf']),
+        _row('Family Originally From', family['familyOriginallyFrom']),
+        _row("Father's Name", family['fatherName']),
+        _row("Mother's Name", family['motherName']),
       ]),
       _Sec('Contact Details', Icons.phone_outlined, '/edit-contact', _keyFor('contact'), [
         _row('Email ID', contact['email']),
@@ -664,6 +677,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             )),
         _row('Alt. Mobile no', contact['altMobileNumber'] ?? contact['alternateMobileNo']),
         _row('Landline no.', contact['landline']),
+        _row('Whose Number Is This', numberOwners[contact['numberBelongsTo']]),
       ]),
       _Sec('Horoscope', Icons.auto_awesome_outlined, '/edit-horoscope', _keyFor('horoscope'), [
         _row('City, Country of Birth', _birthPlace),
@@ -674,6 +688,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           [_p(_getLabel(context, 'manglik', horoscope['manglik']), 'Manglik Status', prefix: 'Manglik Status - ')],
         ]),
         _row('Horoscope', _getLabel(context, 'horoscopes', horoscope['horoscope'])),
+        _row('Horoscope match', horoscopeMatchChoices[horoscope['horoscopeMatch']]),
       ]),
       _Sec('Lifestyle', Icons.restaurant_outlined, '/edit-lifestyle', _keyFor('lifestyle'), [
         _Item('Habits', [
@@ -808,6 +823,22 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         padding: const EdgeInsets.only(top: 8, bottom: 4),
         child: Wrap(spacing: 8, runSpacing: 8, children: chips),
       );
+
+  /// Marital status / date of birth: open lock while the one change is left, closed after it.
+  Widget _onceRow(IconData icon, String text, bool left) {
+    return InkWell(
+      onTap: () {
+        if (left) {
+          _openEdit('/edit-critical');
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+              content: Text('You have already changed this once. Please contact support to change it again.')));
+        }
+      },
+      child: _iconRow(icon, text,
+          trailing: Icon(left ? Icons.lock_open_outlined : Icons.lock_outline, size: 20, color: _grey)),
+    );
+  }
 
   /// Grey list of the empty fields with a red "Add" on the right, as in the reference app.
   Widget _missingRow(List<String> labels, VoidCallback onAdd, {bool rule = true}) {
@@ -946,7 +977,16 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(name, style: const TextStyle(fontSize: 27, fontWeight: FontWeight.w700, color: _ink, height: 1.2)),
+                Row(children: [
+                  Flexible(
+                    child: Text(name,
+                        style: const TextStyle(fontSize: 27, fontWeight: FontWeight.w700, color: _ink, height: 1.2)),
+                  ),
+                  if (_part('miscellaneous')['goldBadge'] == true) ...[
+                    const SizedBox(width: 8),
+                    const GoldBadgeIcon(size: 20),
+                  ],
+                ]),
                 const SizedBox(height: 4),
                 InkWell(
                   onTap: () async {
@@ -1064,6 +1104,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     final challenged = _l('disability', about['disability']);
     final marital = _l('maritalStatus', critical['maritalStatus']);
     final dob = _longDate(critical['dob']);
+    final left = (critical['editsLeft'] as Map?) ?? const {};
 
     final rows = <Widget>[
       if (managed != null) _iconRow(Icons.person_outline, 'Profile managed by $managed'),
@@ -1130,9 +1171,14 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             if (smoke != null) _chip(Icons.smoke_free, smoke),
             if (_yes(life['openToPets'])) _chip(Icons.pets_outlined, 'Open to pets'),
           ]),
-        if (marital != null || dob != null) const SizedBox(height: 6),
-        if (marital != null) _iconRow(Icons.diamond_outlined, marital),
-        if (dob != null) _iconRow(Icons.cake_outlined, dob),
+        if (marital != null || dob != null) ...[
+          const SizedBox(height: 10),
+          const Text('You can edit the following fields only once:',
+              style: TextStyle(fontSize: 14, fontStyle: FontStyle.italic, color: _grey)),
+          const SizedBox(height: 2),
+          if (marital != null) _onceRow(Icons.diamond_outlined, marital, (left['maritalStatus'] ?? 1) != 0),
+          if (dob != null) _onceRow(Icons.cake_outlined, dob, (left['dob'] ?? 1) != 0),
+        ],
         if (missing.isNotEmpty) _missingRow(missing, () => _openEdit(routeFor(missing.first))),
       ],
     );
@@ -1145,12 +1191,14 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     final sector = _l('employed_in', career['employed_in']);
     final aboutCareer = _v(career['aboutMyCareer']);
     final abroad = career['interestedInSettlingAbroad'];
+    final linkedIn = _v(career['linkedInUrl']);
     final missing = <String>[
       if (occupation == null) 'Occupation',
       if (org == null) 'Organisation Name',
       if (sector == null) 'Employed In',
       if (aboutCareer == null) 'About My Career',
       if (_v(abroad) == null) 'Settling abroad',
+      if (linkedIn == null) 'LinkedIn URL',
     ];
     final sub = [org, sector].whereType<String>().join(' | ');
     return _box(
@@ -1165,6 +1213,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             padding: const EdgeInsets.only(top: 4, bottom: 6),
             child: Text(aboutCareer, maxLines: 3, overflow: TextOverflow.ellipsis, style: _subStyle),
           ),
+        if (linkedIn != null)
+          _iconRow(Icons.link, linkedIn.replaceFirst(RegExp(r'^https?://(www\.)?'), ''), maxLines: 1),
         if (_yes(abroad) || _no(abroad)) ...[
           const SizedBox(height: 6),
           _rule,
@@ -1241,6 +1291,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     final father = _l('fathersOccupation', family['fatherOccupation'], 'occupation');
     final siblings = _siblings(family);
     final aboutFamily = _v(family['aboutMyFamily'] ?? family['aboutFamily']);
+    final origin = _v(family['familyOriginallyFrom']);
+    final fatherName = _v(family['fatherName']);
+    final motherName = _v(family['motherName']);
+    String? person(String? name, String? job) => name == null ? job : (job == null ? name : '$name  •  $job');
     final missing = <String>[
       if (basedOut == null) 'Family based out of',
       if (income == null) 'Family Income',
@@ -1252,11 +1306,16 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       if (siblings == null) 'Siblings',
       if (_v(family['gothra']) == null) 'Gothra',
       if (_v(family['livingWithParents']) == null) 'Living with parents',
+      if (origin == null) 'Family Originally From',
+      if (fatherName == null) "Father's Name",
+      if (motherName == null) "Mother's Name",
       if (aboutFamily == null) 'About My Family',
     ];
+    final motherText = person(motherName, mother);
+    final fatherText = person(fatherName, father);
     final people = [
-      if (mother != null) ('Mother', mother),
-      if (father != null) ('Father', father),
+      if (motherText != null) ('Mother', motherText),
+      if (fatherText != null) ('Father', fatherText),
       if (siblings != null) ('Siblings', siblings),
     ];
     return _box(
@@ -1265,6 +1324,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       onEdit: () => _openEdit('/edit-family'),
       children: [
         if (basedOut != null) _iconRow(Icons.location_on_outlined, 'Based out of $basedOut'),
+        if (origin != null) _iconRow(Icons.home_work_outlined, 'Originally from $origin'),
         if (income != null) _iconRow(Icons.account_balance_wallet_outlined, 'Household income - $income p.a'),
         if (kind.isNotEmpty) _iconRow(Icons.diversity_3_outlined, kind.join('  •  ')),
         if (aboutFamily != null) _iconRow(Icons.notes_outlined, aboutFamily, maxLines: 3),
@@ -1321,15 +1381,18 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     final altPhone = _v(contact['altMobileNumber'] ?? contact['alternateMobileNo']);
     final altEmail = _v(contact['alternateEmail'] ?? contact['alternateEmailId']);
     final landline = _v(contact['landline']);
+    final owner = numberOwners[_v(contact['numberBelongsTo'])];
     final rows = <Widget>[
       if (phone != null)
-        _iconRow(Icons.phone_outlined, phone.startsWith('+') || phone.length != 10 ? phone : '+91 $phone'),
+        _iconRow(Icons.phone_outlined, phone.startsWith('+') || phone.length != 10 ? phone : '+91 $phone',
+            trailing: owner == null ? null : Text(owner, style: const TextStyle(fontSize: 14, color: _grey))),
       if (email != null) _iconRow(Icons.mail_outline, email),
       if (altPhone != null) _iconRow(Icons.phone_android_outlined, altPhone),
       if (altEmail != null) _iconRow(Icons.alternate_email, altEmail),
       if (landline != null) _iconRow(Icons.call_outlined, landline),
     ];
     final missing = <String>[
+      if (owner == null) 'Whose Number Is This',
       if (altPhone == null) 'Alternate Mobile no.',
       if (altEmail == null) 'Alternate Email ID',
       if (landline == null) 'Landline no.',
@@ -1360,8 +1423,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       if (_v(_birthPlace) != null) _iconRow(Icons.location_on_outlined, 'Born in $_birthPlace'),
       if (stars.isNotEmpty) _iconRow(Icons.nightlight_outlined, stars.join('  •  ')),
     ];
+    final match = _v(horo['horoscopeMatch']);
     final missing = <String>[
       if (manglik == null) 'Manglik',
+      if (match == null) 'Horoscope match',
       if (time == null) 'Time of Birth',
       if (_v(_birthPlace) == null) 'Place of Birth',
       if (rashi == null) 'Rashi',
@@ -1373,6 +1438,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       onEdit: () => _openEdit('/edit-horoscope'),
       children: [
         for (var i = 0; i < rows.length; i++) ...[if (i > 0) _rule, rows[i]],
+        if (match == 'must') _chips([_chip(Icons.push_pin_outlined, 'Horoscope match is must')]),
+        if (match == 'not_necessary') _chips([_chip(Icons.push_pin_outlined, 'Horoscope match is not necessary')]),
         if (missing.isNotEmpty) _missingRow(missing, () => _openEdit('/edit-horoscope'), rule: rows.isNotEmpty),
       ],
     );
@@ -2130,6 +2197,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 children: [
                   _header(_v(basic['name']) ?? 'My Profile', profileId),
                   _photosCard(profilePics, clientId, gender),
+                  GoldBadgeBanner(
+                    margin: const EdgeInsets.fromLTRB(_side, 0, _side, 14),
+                    onChanged: () => _loadProfile(silent: true),
+                  ),
                   _aboutCard(),
                   _basicCard(),
                   _careerCard(),

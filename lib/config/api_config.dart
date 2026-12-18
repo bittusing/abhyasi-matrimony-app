@@ -3,7 +3,7 @@ class ApiConfig {
   /// --dart-define=API_ORIGIN=http://10.0.2.2:3856
   static const String backendBaseUrl = String.fromEnvironment(
     'API_ORIGIN',
-    defaultValue: 'https://api.abhyasimatrimony.in',
+    defaultValue: 'https://api.abhyasimatrimony.com',
   );
   static const String apiBaseUrl = '$backendBaseUrl/api';
 

@@ -20,6 +20,7 @@ class _EditCareerPageState extends State<EditCareerPage> {
   final _formKey = GlobalKey<FormState>();
   final _aboutMyCareerController = TextEditingController();
   final _organisationNameController = TextEditingController();
+  final _linkedInController = TextEditingController();
 
   bool _isLoading = true;
   bool _isSubmitting = false;
@@ -40,14 +41,14 @@ class _EditCareerPageState extends State<EditCareerPage> {
   void dispose() {
     _aboutMyCareerController.dispose();
     _organisationNameController.dispose();
+    _linkedInController.dispose();
     super.dispose();
   }
 
   Future<void> _loadData() async {
     setState(() => _isLoading = true);
     try {
-      final lookupProvider =
-          Provider.of<LookupProvider>(context, listen: false);
+      final lookupProvider = Provider.of<LookupProvider>(context, listen: false);
       await lookupProvider.loadLookupData();
 
       final response = await _profileService.getUserProfileData();
@@ -57,15 +58,13 @@ class _EditCareerPageState extends State<EditCareerPage> {
 
         setState(() {
           _profileData = data;
-          _aboutMyCareerController.text = career['aboutMyCareer']?.toString() ??
-              career['aboutCareer']?.toString() ??
-              '';
+          _aboutMyCareerController.text =
+              career['aboutMyCareer']?.toString() ?? career['aboutCareer']?.toString() ?? '';
           _employedIn = career['employed_in']?.toString();
           _occupation = career['occupation']?.toString();
-          _organisationNameController.text =
-              career['organisationName']?.toString() ?? '';
-          _interestedInSettlingAbroad =
-              career['interestedInSettlingAbroad']?.toString();
+          _organisationNameController.text = career['organisationName']?.toString() ?? '';
+          _interestedInSettlingAbroad = career['interestedInSettlingAbroad']?.toString();
+          _linkedInController.text = career['linkedInUrl']?.toString() ?? '';
         });
       }
     } catch (e) {
@@ -99,10 +98,12 @@ class _EditCareerPageState extends State<EditCareerPage> {
       if (_organisationNameController.text.isNotEmpty) {
         payload['organisationName'] = _organisationNameController.text;
       }
-      if (_interestedInSettlingAbroad != null &&
-          _interestedInSettlingAbroad!.isNotEmpty) {
+      if (_interestedInSettlingAbroad != null && _interestedInSettlingAbroad!.isNotEmpty) {
         payload['interestedInSettlingAbroad'] = _interestedInSettlingAbroad;
       }
+
+      // Always sent, so that emptying the field removes the link.
+      payload['linkedInUrl'] = _linkedInController.text.trim();
 
       final response = await _profileService.updateProfileSection(payload);
 
@@ -114,7 +115,7 @@ class _EditCareerPageState extends State<EditCareerPage> {
               backgroundColor: Colors.green,
             ),
           );
-          context.go('/my-profile');
+          context.canPop() ? context.pop() : context.go('/my-profile');
         }
       } else {
         throw Exception(response['message'] ?? 'Failed to update profile');
@@ -150,8 +151,7 @@ class _EditCareerPageState extends State<EditCareerPage> {
         children: [
           const SizedBox(height: 80),
           Text(_error ?? 'Failed to load profile',
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: AppColors.error)),
+              textAlign: TextAlign.center, style: const TextStyle(color: AppColors.error)),
           const SizedBox(height: 16),
           Center(
             child: TextButton(
@@ -204,12 +204,23 @@ class _EditCareerPageState extends State<EditCareerPage> {
           capitalization: TextCapitalization.words,
         ),
         jsFieldGap,
+        JsTextField(
+          controller: _linkedInController,
+          label: 'LinkedIn URL',
+          hint: 'linkedin.com/in/your-name',
+          keyboardType: TextInputType.url,
+          validator: (v) {
+            final t = (v ?? '').trim().toLowerCase();
+            if (t.isEmpty) return null;
+            return t.contains('linkedin.com/') ? null : 'Please enter your LinkedIn profile link';
+          },
+        ),
+        jsFieldGap,
         JsRadioRow(
           label: 'Interested In Settling Abroad',
           value: _interestedInSettlingAbroad,
           options: interestedInSettlingAbroadOptions,
-          onChanged: (value) =>
-              setState(() => _interestedInSettlingAbroad = value),
+          onChanged: (value) => setState(() => _interestedInSettlingAbroad = value),
         ),
       ],
     );

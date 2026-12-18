@@ -20,6 +20,7 @@ import '../screens/edit_profile/edit_family_page.dart';
 import '../screens/edit_profile/edit_contact_page.dart';
 import '../screens/edit_profile/edit_horoscope_page.dart';
 import '../screens/edit_profile/edit_lifestyle_page.dart';
+import '../screens/edit_profile/edit_critical_page.dart';
 import '../screens/onboarding/about_you_screen.dart';
 import '../screens/interests/interests_received_screen.dart';
 import '../screens/interests/interests_sent_screen.dart';
@@ -38,8 +39,7 @@ import '../screens/notifications/unlocked_profiles_screen.dart';
 import '../screens/notifications/i_declined_screen.dart';
 import '../screens/notifications/they_declined_screen.dart';
 import '../screens/feedback/feedback_screen.dart';
-import '../screens/legal/terms_screen.dart';
-import '../screens/legal/privacy_policy_screen.dart';
+import '../screens/legal/legal_page_screen.dart';
 import '../screens/legal/policy_screen.dart';
 import '../screens/splash/splash_screen.dart';
 import '../member/member_shell.dart';
@@ -314,11 +314,11 @@ GoRouter createAppRouter(AuthProvider authProvider) {
       // Legal
       GoRoute(
         path: '/terms',
-        builder: (context, state) => const TermsScreen(),
+        builder: (context, state) => const LegalPageScreen(keyName: 'terms'),
       ),
       GoRoute(
         path: '/privacy',
-        builder: (context, state) => const PrivacyPolicyScreen(),
+        builder: (context, state) => const LegalPageScreen(keyName: 'privacy'),
       ),
       // Edit Profile Pages
       GoRoute(
@@ -352,6 +352,10 @@ GoRouter createAppRouter(AuthProvider authProvider) {
       GoRoute(
         path: '/edit-lifestyle',
         builder: (context, state) => const EditLifestylePage(),
+      ),
+      GoRoute(
+        path: '/edit-critical',
+        builder: (context, state) => const EditCriticalPage(),
       ),
     ],
   );

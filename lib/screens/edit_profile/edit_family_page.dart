@@ -20,6 +20,9 @@ class _EditFamilyPageState extends State<EditFamilyPage> {
   final _formKey = GlobalKey<FormState>();
   final _aboutMyFamilyController = TextEditingController();
   final _gothraController = TextEditingController();
+  final _fatherNameController = TextEditingController();
+  final _motherNameController = TextEditingController();
+  final _originallyFromController = TextEditingController();
 
   bool _isLoading = true;
   bool _isSubmitting = false;
@@ -48,6 +51,9 @@ class _EditFamilyPageState extends State<EditFamilyPage> {
   @override
   void dispose() {
     _aboutMyFamilyController.dispose();
+    _fatherNameController.dispose();
+    _motherNameController.dispose();
+    _originallyFromController.dispose();
     _gothraController.dispose();
     super.dispose();
   }
@@ -55,8 +61,7 @@ class _EditFamilyPageState extends State<EditFamilyPage> {
   Future<void> _loadData() async {
     setState(() => _isLoading = true);
     try {
-      final lookupProvider =
-          Provider.of<LookupProvider>(context, listen: false);
+      final lookupProvider = Provider.of<LookupProvider>(context, listen: false);
       await lookupProvider.loadLookupData();
 
       final response = await _profileService.getUserProfileData();
@@ -66,9 +71,8 @@ class _EditFamilyPageState extends State<EditFamilyPage> {
 
         setState(() {
           _profileData = data;
-          _aboutMyFamilyController.text = family['aboutMyFamily']?.toString() ??
-              family['aboutFamily']?.toString() ??
-              '';
+          _aboutMyFamilyController.text =
+              family['aboutMyFamily']?.toString() ?? family['aboutFamily']?.toString() ?? '';
           _familyStatus = family['familyStatus']?.toString();
           _familyType = family['familyType']?.toString();
           _familyValues = family['familyValues']?.toString();
@@ -76,14 +80,15 @@ class _EditFamilyPageState extends State<EditFamilyPage> {
           _fatherOccupation = family['fatherOccupation']?.toString();
           _motherOccupation = family['motherOccupation']?.toString();
           _brothers = int.tryParse(family['brothers']?.toString() ?? '0') ?? 0;
-          _marriedBrothers =
-              int.tryParse(family['marriedBrothers']?.toString() ?? '0') ?? 0;
+          _marriedBrothers = int.tryParse(family['marriedBrothers']?.toString() ?? '0') ?? 0;
           _sisters = int.tryParse(family['sisters']?.toString() ?? '0') ?? 0;
-          _marriedSisters =
-              int.tryParse(family['marriedSisters']?.toString() ?? '0') ?? 0;
+          _marriedSisters = int.tryParse(family['marriedSisters']?.toString() ?? '0') ?? 0;
           _gothraController.text = family['gothra']?.toString() ?? '';
           _livingWithParents = family['livingWithParents']?.toString();
           _familyBasedOutOf = family['familyBasedOutOf']?.toString();
+          _fatherNameController.text = family['fatherName']?.toString() ?? '';
+          _motherNameController.text = family['motherName']?.toString() ?? '';
+          _originallyFromController.text = family['familyOriginallyFrom']?.toString() ?? '';
         });
       }
     } catch (e) {
@@ -158,6 +163,10 @@ class _EditFamilyPageState extends State<EditFamilyPage> {
       if (_familyBasedOutOf != null && _familyBasedOutOf!.isNotEmpty) {
         payload['familyBasedOutOf'] = _familyBasedOutOf;
       }
+      // Always sent, so that emptying a field clears it.
+      payload['fatherName'] = _fatherNameController.text.trim();
+      payload['motherName'] = _motherNameController.text.trim();
+      payload['familyOriginallyFrom'] = _originallyFromController.text.trim();
 
       final response = await _profileService.updateProfileSection(payload);
 
@@ -169,7 +178,7 @@ class _EditFamilyPageState extends State<EditFamilyPage> {
               backgroundColor: Colors.green,
             ),
           );
-          context.go('/my-profile');
+          context.canPop() ? context.pop() : context.go('/my-profile');
         }
       } else {
         throw Exception(response['message'] ?? 'Failed to update profile');
@@ -205,8 +214,7 @@ class _EditFamilyPageState extends State<EditFamilyPage> {
         children: [
           const SizedBox(height: 80),
           Text(_error ?? 'Failed to load profile',
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: AppColors.error)),
+              textAlign: TextAlign.center, style: const TextStyle(color: AppColors.error)),
           const SizedBox(height: 16),
           Center(
             child: TextButton(
@@ -268,20 +276,44 @@ class _EditFamilyPageState extends State<EditFamilyPage> {
           onChanged: (value) => setState(() => _familyIncome = value),
         ),
         jsFieldGap,
+        JsTextField(
+          controller: _fatherNameController,
+          label: "Father's Name",
+          hint: "Enter father's name",
+          maxLength: 60,
+          capitalization: TextCapitalization.words,
+          validator: (v) {
+            final t = (v ?? '').trim();
+            if (t.isEmpty) return null;
+            return RegExp(r"^[\p{L}][\p{L} .'-]*$", unicode: true).hasMatch(t) ? null : 'Please use letters only';
+          },
+        ),
+        jsFieldGap,
         JsSelect(
           label: 'Father Occupation',
           value: _fatherOccupation,
-          options: (lookupProvider.lookupData['fathersOccupation'] ??
-              lookupProvider.occupations),
+          options: (lookupProvider.lookupData['fathersOccupation'] ?? lookupProvider.occupations),
           hint: 'Select Father Occupation',
           onChanged: (value) => setState(() => _fatherOccupation = value),
+        ),
+        jsFieldGap,
+        JsTextField(
+          controller: _motherNameController,
+          label: "Mother's Name",
+          hint: "Enter mother's name",
+          maxLength: 60,
+          capitalization: TextCapitalization.words,
+          validator: (v) {
+            final t = (v ?? '').trim();
+            if (t.isEmpty) return null;
+            return RegExp(r"^[\p{L}][\p{L} .'-]*$", unicode: true).hasMatch(t) ? null : 'Please use letters only';
+          },
         ),
         jsFieldGap,
         JsSelect(
           label: 'Mother Occupation',
           value: _motherOccupation,
-          options: (lookupProvider.lookupData['mothersOccupation'] ??
-              lookupProvider.occupations),
+          options: (lookupProvider.lookupData['mothersOccupation'] ?? lookupProvider.occupations),
           hint: 'Select Mother Occupation',
           onChanged: (value) => setState(() => _motherOccupation = value),
         ),
@@ -351,6 +383,14 @@ class _EditFamilyPageState extends State<EditFamilyPage> {
           options: lookupProvider.countries,
           hint: 'Select Family Based Out of',
           onChanged: (value) => setState(() => _familyBasedOutOf = value),
+        ),
+        jsFieldGap,
+        JsTextField(
+          controller: _originallyFromController,
+          label: 'Family Originally From',
+          hint: 'e.g. Ghazipur, Uttar Pradesh',
+          maxLength: 80,
+          capitalization: TextCapitalization.words,
         ),
       ],
     );

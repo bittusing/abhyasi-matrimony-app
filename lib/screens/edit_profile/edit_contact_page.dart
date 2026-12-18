@@ -4,6 +4,7 @@ import '../../services/profile_service.dart';
 import '../../theme/colors.dart';
 import '../../member/widgets/js_form.dart';
 import '../../theme/js.dart';
+import '../../member/profile_fields.dart';
 
 class EditContactPage extends StatefulWidget {
   const EditContactPage({super.key});
@@ -25,6 +26,7 @@ class _EditContactPageState extends State<EditContactPage> {
   bool _isSubmitting = false;
   Map<String, dynamic>? _profileData;
   String? _error;
+  String? _numberBelongsTo;
 
   @override
   void initState() {
@@ -53,17 +55,13 @@ class _EditContactPageState extends State<EditContactPage> {
         setState(() {
           _profileData = data;
           _emailController.text = contact['email']?.toString() ?? '';
-          _phoneNumberController.text =
-              contact['phoneNumber']?.toString() ?? '';
+          _phoneNumberController.text = contact['phoneNumber']?.toString() ?? '';
           _alternateEmailController.text =
-              contact['alternateEmail']?.toString() ??
-                  contact['alternateEmailId']?.toString() ??
-                  '';
+              contact['alternateEmail']?.toString() ?? contact['alternateEmailId']?.toString() ?? '';
           _altMobileNumberController.text =
-              contact['altMobileNumber']?.toString() ??
-                  contact['alternateMobileNo']?.toString() ??
-                  '';
+              contact['altMobileNumber']?.toString() ?? contact['alternateMobileNo']?.toString() ?? '';
           _landlineController.text = contact['landline']?.toString() ?? '';
+          _numberBelongsTo = contact['numberBelongsTo']?.toString();
         });
       }
     } catch (e) {
@@ -100,6 +98,9 @@ class _EditContactPageState extends State<EditContactPage> {
       if (_landlineController.text.isNotEmpty) {
         payload['landline'] = _landlineController.text;
       }
+      if (_numberBelongsTo != null && _numberBelongsTo!.isNotEmpty) {
+        payload['numberBelongsTo'] = _numberBelongsTo;
+      }
 
       final response = await _profileService.updateProfileSection(payload);
 
@@ -111,7 +112,7 @@ class _EditContactPageState extends State<EditContactPage> {
               backgroundColor: Colors.green,
             ),
           );
-          context.go('/my-profile');
+          context.canPop() ? context.pop() : context.go('/my-profile');
         }
       } else {
         throw Exception(response['message'] ?? 'Failed to update profile');
@@ -140,8 +141,7 @@ class _EditContactPageState extends State<EditContactPage> {
         children: [
           const SizedBox(height: 80),
           Text(_error ?? 'Failed to load profile',
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: AppColors.error)),
+              textAlign: TextAlign.center, style: const TextStyle(color: AppColors.error)),
           const SizedBox(height: 16),
           Center(
             child: TextButton(
@@ -182,6 +182,14 @@ class _EditContactPageState extends State<EditContactPage> {
           hint: 'Enter Phone Number',
           keyboardType: TextInputType.phone,
           capitalization: TextCapitalization.none,
+        ),
+        jsFieldGap,
+        JsSelect(
+          label: 'Whose Number Is This',
+          value: _numberBelongsTo,
+          options: optionsOf(numberOwners),
+          hint: 'Select',
+          onChanged: (value) => setState(() => _numberBelongsTo = value),
         ),
         jsFieldGap,
         JsTextField(

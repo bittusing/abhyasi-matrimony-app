@@ -1,6 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import '../../models/member_card.dart';
+import '../verification/gold_badge_icon.dart';
 import '../../theme/js.dart';
 
 /// One round button with its label, as on the cards and the profile page.
@@ -189,6 +190,10 @@ class PhotoCard extends StatelessWidget {
                       if (m.isVerified) ...[
                         const SizedBox(width: 6),
                         const Icon(Icons.verified, color: Color(0xFF4FA3F7), size: 20),
+                      ],
+                      if (m.goldBadge) ...[
+                        const SizedBox(width: 6),
+                        const GoldBadgeIcon(size: 21),
                       ],
                     ]),
                     const SizedBox(height: 4),

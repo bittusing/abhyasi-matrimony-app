@@ -48,8 +48,7 @@ class _EditProfileBasicPageState extends State<EditProfileBasicPage> {
   Future<void> _loadData() async {
     setState(() => _isLoading = true);
     try {
-      final lookupProvider =
-          Provider.of<LookupProvider>(context, listen: false);
+      final lookupProvider = Provider.of<LookupProvider>(context, listen: false);
       await lookupProvider.loadLookupData();
 
       final response = await _profileService.getUserProfileData();
@@ -61,11 +60,9 @@ class _EditProfileBasicPageState extends State<EditProfileBasicPage> {
         setState(() {
           _profileData = data;
           _religion = basic['religion']?.toString();
-          _residentialStatus = misc['residentialStatus']?.toString() ??
-              basic['residentialStatus']?.toString();
+          _residentialStatus = misc['residentialStatus']?.toString() ?? basic['residentialStatus']?.toString();
           _motherTongue = basic['motherTongue']?.toString();
-          _country =
-              misc['country']?.toString() ?? basic['country']?.toString();
+          _country = misc['country']?.toString() ?? basic['country']?.toString();
           _income = basic['income']?.toString();
           _caste = basic['cast']?.toString();
           _height = basic['height']?.toString();
@@ -108,8 +105,7 @@ class _EditProfileBasicPageState extends State<EditProfileBasicPage> {
 
     if (countryId != null && countryId.isNotEmpty) {
       try {
-        final lookupProvider =
-            Provider.of<LookupProvider>(context, listen: false);
+        final lookupProvider = Provider.of<LookupProvider>(context, listen: false);
         final states = await lookupProvider.getStates(countryId);
         setState(() => _stateOptions = states);
       } catch (_) {}
@@ -125,8 +121,7 @@ class _EditProfileBasicPageState extends State<EditProfileBasicPage> {
 
     if (stateId != null && stateId.isNotEmpty) {
       try {
-        final lookupProvider =
-            Provider.of<LookupProvider>(context, listen: false);
+        final lookupProvider = Provider.of<LookupProvider>(context, listen: false);
         final cities = await lookupProvider.getCities(stateId);
         setState(() => _cityOptions = cities);
       } catch (_) {}
@@ -143,16 +138,14 @@ class _EditProfileBasicPageState extends State<EditProfileBasicPage> {
         'section': 'basic',
       };
 
-      if (_religion != null && _religion!.isNotEmpty)
-        payload['religion'] = _religion;
+      if (_religion != null && _religion!.isNotEmpty) payload['religion'] = _religion;
       if (_residentialStatus != null && _residentialStatus!.isNotEmpty) {
         payload['residentialStatus'] = _residentialStatus;
       }
       if (_motherTongue != null && _motherTongue!.isNotEmpty) {
         payload['motherTongue'] = _motherTongue;
       }
-      if (_country != null && _country!.isNotEmpty)
-        payload['country'] = _country;
+      if (_country != null && _country!.isNotEmpty) payload['country'] = _country;
       if (_state != null && _state!.isNotEmpty) payload['state'] = _state;
       if (_city != null && _city!.isNotEmpty) payload['city'] = _city;
       if (_income != null && _income!.isNotEmpty) {
@@ -173,7 +166,7 @@ class _EditProfileBasicPageState extends State<EditProfileBasicPage> {
               backgroundColor: Colors.green,
             ),
           );
-          context.go('/my-profile');
+          context.canPop() ? context.pop() : context.go('/my-profile');
         }
       } else {
         throw Exception(response['message'] ?? 'Failed to update profile');
@@ -204,8 +197,7 @@ class _EditProfileBasicPageState extends State<EditProfileBasicPage> {
         children: [
           const SizedBox(height: 80),
           Text(_error ?? 'Failed to load profile',
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: AppColors.error)),
+              textAlign: TextAlign.center, style: const TextStyle(color: AppColors.error)),
           const SizedBox(height: 16),
           Center(
             child: TextButton(

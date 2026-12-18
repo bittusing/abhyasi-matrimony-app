@@ -1,9 +1,13 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'api_client.dart';
 import '../models/profile_models.dart';
 
 class ProfileService {
   final ApiClient _apiClient = ApiClient();
+
+  /// Goes up after every saved profile section, so open screens can reload.
+  static final ValueNotifier<int> profileChanged = ValueNotifier<int>(0);
 
   Future<ApiProfileResponse> getDailyRecommendations() async {
     final response = await _apiClient.get<Map<String, dynamic>>(
@@ -63,8 +67,7 @@ class ProfileService {
     return response;
   }
 
-  Future<ApiProfileResponse> searchProfiles(
-      ProfileSearchPayload payload) async {
+  Future<ApiProfileResponse> searchProfiles(ProfileSearchPayload payload) async {
     // Match webapp endpoint: POST /dashboard/searchProfile
     final response = await _apiClient.post<Map<String, dynamic>>(
       '/dashboard/searchProfile',
@@ -81,15 +84,12 @@ class ProfileService {
   }
 
   /// One page of a list. [endpoint] is for example "dashboard/getAllProfiles".
-  Future<ApiProfileResponse> getPage(String endpoint,
-      {int page = 1, int limit = 12}) async {
-    final response = await _apiClient
-        .get<Map<String, dynamic>>('$endpoint?page=$page&limit=$limit');
+  Future<ApiProfileResponse> getPage(String endpoint, {int page = 1, int limit = 12}) async {
+    final response = await _apiClient.get<Map<String, dynamic>>('$endpoint?page=$page&limit=$limit');
     return ApiProfileResponse.fromJson(response);
   }
 
-  Future<ApiProfileResponse> searchPage(ProfileSearchPayload filters,
-      {int page = 1, int limit = 12}) async {
+  Future<ApiProfileResponse> searchPage(ProfileSearchPayload filters, {int page = 1, int limit = 12}) async {
     final response = await _apiClient.post<Map<String, dynamic>>(
       '/dashboard/searchProfile?page=$page&limit=$limit',
       body: filters.toJson(),
@@ -118,8 +118,7 @@ class ProfileService {
     );
   }
 
-  Future<void> unsendInterest(String targetId,
-      {bool useReceiverId = false}) async {
+  Future<void> unsendInterest(String targetId, {bool useReceiverId = false}) async {
     // Match webapp: always use receiver_id in body
     await _apiClient.post<Map<String, dynamic>>(
       '/interest/unsendInterest',
@@ -280,6 +279,7 @@ class ProfileService {
       '/personalDetails/editProfile',
       body: payload,
     );
+    profileChanged.value++;
     return response;
   }
 
@@ -295,8 +295,7 @@ class ProfileService {
   }
 
   // Update SRCM details
-  Future<Map<String, dynamic>> updateSrcmDetails(
-      Map<String, dynamic> payload) async {
+  Future<Map<String, dynamic>> updateSrcmDetails(Map<String, dynamic> payload) async {
     final response = await _apiClient.patch<Map<String, dynamic>>(
       '/srcmDetails/updateSrcmDetails',
       body: payload,
@@ -316,8 +315,7 @@ class ProfileService {
   }
 
   // Update family details
-  Future<Map<String, dynamic>> updateFamilyDetails(
-      Map<String, dynamic> payload) async {
+  Future<Map<String, dynamic>> updateFamilyDetails(Map<String, dynamic> payload) async {
     final response = await _apiClient.patch<Map<String, dynamic>>(
       '/family',
       body: payload,
@@ -334,8 +332,7 @@ class ProfileService {
   }
 
   // Update partner preferences
-  Future<Map<String, dynamic>> updatePartnerPreferences(
-      Map<String, dynamic> payload) async {
+  Future<Map<String, dynamic>> updatePartnerPreferences(Map<String, dynamic> payload) async {
     final response = await _apiClient.patch<Map<String, dynamic>>(
       '/preference',
       body: payload,
@@ -344,8 +341,7 @@ class ProfileService {
   }
 
   // Upload profile image (field name matches webapp: profilePhoto, primary: true)
-  Future<Map<String, dynamic>> uploadProfileImage(String filePath,
-      {bool primary = true}) async {
+  Future<Map<String, dynamic>> uploadProfileImage(String filePath, {bool primary = true}) async {
     final file = File(filePath);
     final response = await _apiClient.uploadFile<Map<String, dynamic>>(
       path: '/profile/uploadProfilePic',

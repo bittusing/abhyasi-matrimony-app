@@ -46,8 +46,7 @@ class _EditAboutPageState extends State<EditAboutPage> {
   Future<void> _loadData() async {
     setState(() => _isLoading = true);
     try {
-      final lookupProvider =
-          Provider.of<LookupProvider>(context, listen: false);
+      final lookupProvider = Provider.of<LookupProvider>(context, listen: false);
       await lookupProvider.loadLookupData();
 
       final response = await _profileService.getUserProfileData();
@@ -57,9 +56,7 @@ class _EditAboutPageState extends State<EditAboutPage> {
 
         setState(() {
           _profileData = data;
-          _descriptionController.text = about['description']?.toString() ??
-              about['aboutYourself']?.toString() ??
-              '';
+          _descriptionController.text = about['description']?.toString() ?? about['aboutYourself']?.toString() ?? '';
           _managedBy = about['managedBy']?.toString();
           _disability = about['disability']?.toString();
           _bodyType = about['bodyType']?.toString();
@@ -115,7 +112,7 @@ class _EditAboutPageState extends State<EditAboutPage> {
               backgroundColor: Colors.green,
             ),
           );
-          context.go('/my-profile');
+          context.canPop() ? context.pop() : context.go('/my-profile');
         }
       } else {
         throw Exception(response['message'] ?? 'Failed to update profile');
@@ -142,21 +139,13 @@ class _EditAboutPageState extends State<EditAboutPage> {
 
     // Get lookup options
     final managedByOptions =
-        (lookupProvider.lookupData['managedBy'] as List<dynamic>?)
-                ?.cast<LookupOption>() ??
-            <LookupOption>[];
+        (lookupProvider.lookupData['managedBy'] as List<dynamic>?)?.cast<LookupOption>() ?? <LookupOption>[];
     final disabilityOptions =
-        (lookupProvider.lookupData['disability'] as List<dynamic>?)
-                ?.cast<LookupOption>() ??
-            <LookupOption>[];
+        (lookupProvider.lookupData['disability'] as List<dynamic>?)?.cast<LookupOption>() ?? <LookupOption>[];
     final bodyTypeOptions =
-        (lookupProvider.lookupData['bodyType'] as List<dynamic>?)
-                ?.cast<LookupOption>() ??
-            <LookupOption>[];
+        (lookupProvider.lookupData['bodyType'] as List<dynamic>?)?.cast<LookupOption>() ?? <LookupOption>[];
     final thalassemiaOptions =
-        (lookupProvider.lookupData['thalassemia'] as List<dynamic>?)
-                ?.cast<LookupOption>() ??
-            <LookupOption>[];
+        (lookupProvider.lookupData['thalassemia'] as List<dynamic>?)?.cast<LookupOption>() ?? <LookupOption>[];
     final hivPositiveOptions = <LookupOption>[
       LookupOption(label: 'Yes', value: 'Y'),
       LookupOption(label: 'No', value: 'N'),
@@ -168,8 +157,7 @@ class _EditAboutPageState extends State<EditAboutPage> {
         children: [
           const SizedBox(height: 80),
           Text(_error ?? 'Failed to load profile',
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: AppColors.error)),
+              textAlign: TextAlign.center, style: const TextStyle(color: AppColors.error)),
           const SizedBox(height: 16),
           Center(
             child: TextButton(

@@ -132,8 +132,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       _showError('Please enter your full name');
       return false;
     }
-    if (_emailController.text.trim().isEmpty ||
-        !_emailController.text.contains('@')) {
+    if (_emailController.text.trim().isEmpty || !_emailController.text.contains('@')) {
       _showError('Please enter a valid email');
       return false;
     }
@@ -143,9 +142,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       return false;
     }
     final digits = _phoneController.text.replaceAll(RegExp(r'\D'), '').length;
-    if (_selectedCountryCode == '+91'
-        ? digits != 10
-        : digits < 5 || digits > 15) {
+    if (_selectedCountryCode == '+91' ? digits != 10 : digits < 5 || digits > 15) {
       _showError('Please enter a valid mobile number');
       return false;
     }
@@ -159,11 +156,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
       return false;
     }
     if (!_agreeToTerms) {
-      _showError('Please agree to terms and conditions');
+      _showError('Please agree to the Privacy Policy and Terms & Conditions');
       return false;
     }
     return true;
   }
+
+  /// Opens the policy inside the app (the same text as the website, edited in the admin panel).
+  void _openLegal(String route) => context.push(route);
 
   void _showError(String message) {
     if (!mounted) return;
@@ -187,24 +187,21 @@ class _RegisterScreenState extends State<RegisterScreen> {
     if (!_validateForm()) return;
 
     // Extract phone number (remove non-digits)
-    final phoneNumber =
-        _phoneController.text.trim().replaceAll(RegExp(r'\D'), '');
+    final phoneNumber = _phoneController.text.trim().replaceAll(RegExp(r'\D'), '');
     if (_verifiedPhone == phoneNumber) return _handleVerifyOtp();
 
     setState(() => _isSubmitting = true);
 
     try {
       // Match webapp: generateOtp with extension (not countryCode)
-      final response =
-          await _authService.generateOtp(phoneNumber, _selectedCountryCode);
+      final response = await _authService.generateOtp(phoneNumber, _selectedCountryCode);
 
       if (response.success && mounted) {
         // Auto-fill OTP if country code is not +91 and OTP is returned in response (like webapp)
         if (_selectedCountryCode != '+91' && response.data != null) {
           // Check if response.data contains otp field
           final responseData = response.data;
-          if (responseData is Map<String, dynamic> &&
-              responseData['otp'] != null) {
+          if (responseData is Map<String, dynamic> && responseData['otp'] != null) {
             setState(() {
               _autoOtp = responseData['otp'].toString();
             });
@@ -229,9 +226,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       // Extract error message (remove "API 400: " prefix like webapp)
       String errorMsg = e.toString().replaceAll(RegExp(r'^Exception:\s*'), '');
       errorMsg = errorMsg.replaceAll(RegExp(r'^API\s+\d+:\s*'), '').trim();
-      if (errorMsg.isEmpty ||
-          errorMsg == 'Bad Request' ||
-          errorMsg == 'Unknown error') {
+      if (errorMsg.isEmpty || errorMsg == 'Bad Request' || errorMsg == 'Unknown error') {
         errorMsg = 'Failed to send OTP';
       }
       _showError(errorMsg);
@@ -255,16 +250,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
       return;
     }
 
-    final phoneNumber =
-        _phoneController.text.trim().replaceAll(RegExp(r'\D'), '');
+    final phoneNumber = _phoneController.text.trim().replaceAll(RegExp(r'\D'), '');
     setState(() => _isVerifying = true);
 
     try {
       // A verified code works only once. If creating the account failed (for example because of the
       // email address), the next try continues with the same verification.
       if (_verifiedPhone != phoneNumber) {
-        final response =
-            await _authService.verifyOtp(phoneNumber, _otpController.text);
+        final response = await _authService.verifyOtp(phoneNumber, _otpController.text);
         if (response.token == null) {
           throw ApiException(response.message ?? 'OTP verification failed');
         }
@@ -341,12 +334,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         return ListTile(
                           title: Text('${country.name} (${country.dialCode})'),
                           trailing: _selectedCountryCode == country.dialCode
-                              ? const Icon(Icons.check,
-                                  color: AppColors.primary)
+                              ? const Icon(Icons.check, color: AppColors.primary)
                               : null,
                           onTap: () {
-                            setState(
-                                () => _selectedCountryCode = country.dialCode);
+                            setState(() => _selectedCountryCode = country.dialCode);
                             Navigator.pop(context);
                           },
                         );
@@ -398,7 +389,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         return false;
       }
       if (!_agreeToTerms) {
-        err('Please agree to terms and conditions');
+        err('Please agree to the Privacy Policy and Terms & Conditions');
         return false;
       }
       return true;
@@ -515,8 +506,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
             hint: 'Confirm password',
             obscure: !_showConfirmPassword,
             onChanged: refresh,
-            suffix: EyeButton(
-                !_showConfirmPassword, () => setState(() => _showConfirmPassword = !_showConfirmPassword)),
+            suffix:
+                EyeButton(!_showConfirmPassword, () => setState(() => _showConfirmPassword = !_showConfirmPassword)),
           ),
           const SizedBox(height: 18),
           InkWell(
@@ -535,13 +526,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     const TextSpan(text: 'I agree to the '),
                     WidgetSpan(
                         child: GestureDetector(
-                            onTap: () => context.push('/terms'),
-                            child: const Text('Terms & Conditions', style: TextStyle(fontSize: 14.5, color: Js.red, fontWeight: FontWeight.w600)))),
+                            onTap: () => _openLegal('/privacy'),
+                            child: const Text('Privacy Policy',
+                                style: TextStyle(fontSize: 14.5, color: Js.red, fontWeight: FontWeight.w600)))),
                     const TextSpan(text: ' and '),
                     WidgetSpan(
                         child: GestureDetector(
-                            onTap: () => context.push('/privacy'),
-                            child: const Text('Privacy Policy', style: TextStyle(fontSize: 14.5, color: Js.red, fontWeight: FontWeight.w600)))),
+                            onTap: () => _openLegal('/terms'),
+                            child: const Text('Terms & Conditions',
+                                style: TextStyle(fontSize: 14.5, color: Js.red, fontWeight: FontWeight.w600)))),
                   ])),
                 ),
               ),
@@ -611,7 +604,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 const Text('Already have an account? ', style: TextStyle(fontSize: 15, color: Js.text)),
                 GestureDetector(
                   onTap: () => context.pushReplacement('/login'),
-                  child: const Text('Login', style: TextStyle(fontSize: 15, color: Js.red, fontWeight: FontWeight.w700)),
+                  child:
+                      const Text('Login', style: TextStyle(fontSize: 15, color: Js.red, fontWeight: FontWeight.w700)),
                 ),
               ])
             : null,

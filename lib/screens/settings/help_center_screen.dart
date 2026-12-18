@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../theme/js.dart';
 import '../../services/settings_service.dart';
+import '../../services/version_service.dart';
 
 /// Help & Support (reference: big bold title, rows with a title, grey description
 /// and a chevron, "Made with love in India" at the bottom).
@@ -74,11 +75,12 @@ class HelpCenterScreen extends StatelessWidget {
               onTap: () => context.push('/feedback'),
             ),
             _row(
-              titleSpan: const TextSpan(children: [
-                TextSpan(text: 'About Us'),
-                TextSpan(
-                    text: ' (Version 1.0.3)',
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w400, color: Js.muted)),
+              titleSpan: TextSpan(children: [
+                const TextSpan(text: 'About Us'),
+                if (VersionService.appVersion.value.isNotEmpty)
+                  TextSpan(
+                      text: ' (Version ${VersionService.appVersion.value})',
+                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w400, color: Js.muted)),
               ]),
               subtitleWidget: const Row(children: [
                 Text('Made with ', style: TextStyle(fontSize: 13.5, color: Js.text)),

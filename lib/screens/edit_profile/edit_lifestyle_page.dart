@@ -64,8 +64,7 @@ class _EditLifestylePageState extends State<EditLifestylePage> {
   Future<void> _loadData() async {
     setState(() => _isLoading = true);
     try {
-      final lookupProvider =
-          Provider.of<LookupProvider>(context, listen: false);
+      final lookupProvider = Provider.of<LookupProvider>(context, listen: false);
       await lookupProvider.loadLookupData();
 
       final response = await _profileService.getUserProfileData();
@@ -85,46 +84,32 @@ class _EditLifestylePageState extends State<EditLifestylePage> {
           _favReadController.text = lifestyle['favRead']?.toString() ?? '';
           _moviesController.text = lifestyle['movies']?.toString() ?? '';
           _favTVShowController.text = lifestyle['favTVShow']?.toString() ?? '';
-          _vacayDestinationController.text =
-              lifestyle['vacayDestination']?.toString() ?? '';
+          _vacayDestinationController.text = lifestyle['vacayDestination']?.toString() ?? '';
 
           // Handle arrays
           if (lifestyle['languages'] is List) {
-            _languages = (lifestyle['languages'] as List)
-                .map((e) => e.toString())
-                .toList();
+            _languages = (lifestyle['languages'] as List).map((e) => e.toString()).toList();
           }
           if (lifestyle['hobbies'] is List) {
-            _hobbies = (lifestyle['hobbies'] as List)
-                .map((e) => e.toString())
-                .toList();
+            _hobbies = (lifestyle['hobbies'] as List).map((e) => e.toString()).toList();
           }
           if (lifestyle['interest'] is List) {
-            _interest = (lifestyle['interest'] as List)
-                .map((e) => e.toString())
-                .toList();
+            _interest = (lifestyle['interest'] as List).map((e) => e.toString()).toList();
           }
           if (lifestyle['favMusic'] is List) {
-            _favMusic = (lifestyle['favMusic'] as List)
-                .map((e) => e.toString())
-                .toList();
+            _favMusic = (lifestyle['favMusic'] as List).map((e) => e.toString()).toList();
           }
           if (lifestyle['dress'] is List) {
-            _dress =
-                (lifestyle['dress'] as List).map((e) => e.toString()).toList();
+            _dress = (lifestyle['dress'] as List).map((e) => e.toString()).toList();
           }
           if (lifestyle['sports'] is List) {
-            _sports =
-                (lifestyle['sports'] as List).map((e) => e.toString()).toList();
+            _sports = (lifestyle['sports'] as List).map((e) => e.toString()).toList();
           }
           if (lifestyle['books'] is List) {
-            _books =
-                (lifestyle['books'] as List).map((e) => e.toString()).toList();
+            _books = (lifestyle['books'] as List).map((e) => e.toString()).toList();
           }
           if (lifestyle['cuisine'] is List) {
-            _cuisine = (lifestyle['cuisine'] as List)
-                .map((e) => e.toString())
-                .toList();
+            _cuisine = (lifestyle['cuisine'] as List).map((e) => e.toString()).toList();
           }
         });
       }
@@ -199,7 +184,7 @@ class _EditLifestylePageState extends State<EditLifestylePage> {
               backgroundColor: Colors.green,
             ),
           );
-          context.go('/my-profile');
+          context.canPop() ? context.pop() : context.go('/my-profile');
         }
       } else {
         throw Exception(response['message'] ?? 'Failed to update profile');
@@ -230,36 +215,22 @@ class _EditLifestylePageState extends State<EditLifestylePage> {
     ];
 
     // Get lookup options
-    final languagesOptions =
-        (lookupProvider.lookupData['languages'] as List<dynamic>?)
-                ?.cast<LookupOption>() ??
-            lookupProvider.motherTongues;
+    final languagesOptions = (lookupProvider.lookupData['languages'] as List<dynamic>?)?.cast<LookupOption>() ??
+        lookupProvider.motherTongues;
     final hobbiesOptions =
-        (lookupProvider.lookupData['hobbies'] as List<dynamic>?)
-                ?.cast<LookupOption>() ??
-            <LookupOption>[];
+        (lookupProvider.lookupData['hobbies'] as List<dynamic>?)?.cast<LookupOption>() ?? <LookupOption>[];
     final interestsOptions =
-        (lookupProvider.lookupData['interests'] as List<dynamic>?)
-                ?.cast<LookupOption>() ??
-            <LookupOption>[];
-    final musicOptions = (lookupProvider.lookupData['music'] as List<dynamic>?)
-            ?.cast<LookupOption>() ??
-        <LookupOption>[];
+        (lookupProvider.lookupData['interests'] as List<dynamic>?)?.cast<LookupOption>() ?? <LookupOption>[];
+    final musicOptions =
+        (lookupProvider.lookupData['music'] as List<dynamic>?)?.cast<LookupOption>() ?? <LookupOption>[];
     final dressOptions =
-        (lookupProvider.lookupData['dressStyle'] as List<dynamic>?)
-                ?.cast<LookupOption>() ??
-            <LookupOption>[];
+        (lookupProvider.lookupData['dressStyle'] as List<dynamic>?)?.cast<LookupOption>() ?? <LookupOption>[];
     final sportsOptions =
-        (lookupProvider.lookupData['sports'] as List<dynamic>?)
-                ?.cast<LookupOption>() ??
-            <LookupOption>[];
-    final booksOptions = (lookupProvider.lookupData['books'] as List<dynamic>?)
-            ?.cast<LookupOption>() ??
-        <LookupOption>[];
+        (lookupProvider.lookupData['sports'] as List<dynamic>?)?.cast<LookupOption>() ?? <LookupOption>[];
+    final booksOptions =
+        (lookupProvider.lookupData['books'] as List<dynamic>?)?.cast<LookupOption>() ?? <LookupOption>[];
     final cuisineOptions =
-        (lookupProvider.lookupData['cuisines'] as List<dynamic>?)
-                ?.cast<LookupOption>() ??
-            <LookupOption>[];
+        (lookupProvider.lookupData['cuisines'] as List<dynamic>?)?.cast<LookupOption>() ?? <LookupOption>[];
 
     if (!_isLoading && (_error != null || _profileData == null)) {
       return JsEditFrame(
@@ -267,8 +238,7 @@ class _EditLifestylePageState extends State<EditLifestylePage> {
         children: [
           const SizedBox(height: 80),
           Text(_error ?? 'Failed to load profile',
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: AppColors.error)),
+              textAlign: TextAlign.center, style: const TextStyle(color: AppColors.error)),
           const SizedBox(height: 16),
           Center(
             child: TextButton(
@@ -292,9 +262,8 @@ class _EditLifestylePageState extends State<EditLifestylePage> {
         JsSelect(
           label: 'Dietary Habits',
           value: _dietaryHabits,
-          options: (lookupProvider.lookupData['dietaryHabits'] as List<dynamic>?)
-                  ?.cast<LookupOption>() ??
-              <LookupOption>[],
+          options:
+              (lookupProvider.lookupData['dietaryHabits'] as List<dynamic>?)?.cast<LookupOption>() ?? <LookupOption>[],
           hint: 'Select Dietary Habits',
           onChanged: (value) => setState(() => _dietaryHabits = value),
         ),
@@ -303,9 +272,7 @@ class _EditLifestylePageState extends State<EditLifestylePage> {
           label: 'Drinking Habits',
           value: _drinkingHabits,
           options:
-              (lookupProvider.lookupData['drinkingHabits'] as List<dynamic>?)
-                      ?.cast<LookupOption>() ??
-                  <LookupOption>[],
+              (lookupProvider.lookupData['drinkingHabits'] as List<dynamic>?)?.cast<LookupOption>() ?? <LookupOption>[],
           hint: 'Select Drinking Habits',
           onChanged: (value) => setState(() => _drinkingHabits = value),
         ),
@@ -314,9 +281,7 @@ class _EditLifestylePageState extends State<EditLifestylePage> {
           label: 'Smoking Habits',
           value: _smokingHabits,
           options:
-              (lookupProvider.lookupData['smokingHabits'] as List<dynamic>?)
-                      ?.cast<LookupOption>() ??
-                  <LookupOption>[],
+              (lookupProvider.lookupData['smokingHabits'] as List<dynamic>?)?.cast<LookupOption>() ?? <LookupOption>[],
           hint: 'Select Smoking Habits',
           onChanged: (value) => setState(() => _smokingHabits = value),
         ),

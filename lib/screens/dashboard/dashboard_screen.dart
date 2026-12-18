@@ -45,7 +45,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Future<void> _checkForUpdate() async {
-    final update = await VersionService().checkForUpdate();
+    final update = await VersionService.instance.checkForUpdate();
     if (update == null || !mounted) return;
     final force = update['forceUpgrade'] == true;
     showDialog(

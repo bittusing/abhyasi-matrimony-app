@@ -7,6 +7,7 @@ import '../../theme/colors.dart';
 import '../../models/profile_models.dart';
 import '../../member/widgets/js_form.dart';
 import '../../theme/js.dart';
+import '../../member/profile_fields.dart';
 
 class EditHoroscopePage extends StatefulWidget {
   /// Opened from Kundli Milan: explains why birth details are needed.
@@ -31,6 +32,7 @@ class _EditHoroscopePageState extends State<EditHoroscopePage> {
   String? _nakshatra;
   String? _manglik;
   String? _horoscope;
+  String? _horoscopeMatch;
   String? _countryOfBirth;
   String? _stateOfBirth;
   String? _cityOfBirth;
@@ -54,8 +56,7 @@ class _EditHoroscopePageState extends State<EditHoroscopePage> {
   Future<void> _loadData() async {
     setState(() => _isLoading = true);
     try {
-      final lookupProvider =
-          Provider.of<LookupProvider>(context, listen: false);
+      final lookupProvider = Provider.of<LookupProvider>(context, listen: false);
       await lookupProvider.loadLookupData();
 
       final response = await _profileService.getUserProfileData();
@@ -69,11 +70,11 @@ class _EditHoroscopePageState extends State<EditHoroscopePage> {
           _nakshatra = horoscope['nakshatra']?.toString();
           _manglik = horoscope['manglik']?.toString();
           _horoscope = horoscope['horoscope']?.toString();
+          _horoscopeMatch = horoscope['horoscopeMatch']?.toString();
           _countryOfBirth = horoscope['countryOfBirth']?.toString();
           _stateOfBirth = horoscope['stateOfBirth']?.toString();
           _cityOfBirth = horoscope['cityOfBirth']?.toString();
-          _timeOfBirthController.text =
-              horoscope['timeOfBirth']?.toString() ?? '';
+          _timeOfBirthController.text = horoscope['timeOfBirth']?.toString() ?? '';
         });
 
         // Load states and cities if country/state are available
@@ -111,8 +112,7 @@ class _EditHoroscopePageState extends State<EditHoroscopePage> {
 
     if (countryId != null && countryId.isNotEmpty) {
       try {
-        final lookupProvider =
-            Provider.of<LookupProvider>(context, listen: false);
+        final lookupProvider = Provider.of<LookupProvider>(context, listen: false);
         final states = await lookupProvider.getStates(countryId);
         setState(() => _stateOptions = states);
       } catch (_) {}
@@ -128,8 +128,7 @@ class _EditHoroscopePageState extends State<EditHoroscopePage> {
 
     if (stateId != null && stateId.isNotEmpty) {
       try {
-        final lookupProvider =
-            Provider.of<LookupProvider>(context, listen: false);
+        final lookupProvider = Provider.of<LookupProvider>(context, listen: false);
         final cities = await lookupProvider.getCities(stateId);
         setState(() => _cityOptions = cities);
       } catch (_) {}
@@ -188,6 +187,9 @@ class _EditHoroscopePageState extends State<EditHoroscopePage> {
       if (_horoscope != null && _horoscope!.isNotEmpty) {
         payload['horoscope'] = _horoscope;
       }
+      if (_horoscopeMatch != null && _horoscopeMatch!.isNotEmpty) {
+        payload['horoscopeMatch'] = _horoscopeMatch;
+      }
       if (_countryOfBirth != null && _countryOfBirth!.isNotEmpty) {
         payload['countryOfBirth'] = _countryOfBirth;
       }
@@ -211,7 +213,7 @@ class _EditHoroscopePageState extends State<EditHoroscopePage> {
               backgroundColor: Colors.green,
             ),
           );
-          context.go('/my-profile');
+          context.canPop() ? context.pop() : context.go('/my-profile');
         }
       } else {
         throw Exception(response['message'] ?? 'Failed to update profile');
@@ -242,8 +244,7 @@ class _EditHoroscopePageState extends State<EditHoroscopePage> {
         children: [
           const SizedBox(height: 80),
           Text(_error ?? 'Failed to load profile',
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: AppColors.error)),
+              textAlign: TextAlign.center, style: const TextStyle(color: AppColors.error)),
           const SizedBox(height: 16),
           Center(
             child: TextButton(
@@ -274,9 +275,7 @@ class _EditHoroscopePageState extends State<EditHoroscopePage> {
         JsSelect(
           label: 'Nakshatra',
           value: _nakshatra,
-          options: (lookupProvider.lookupData['nakshatra'] as List<dynamic>?)
-                  ?.cast<LookupOption>() ??
-              <LookupOption>[],
+          options: (lookupProvider.lookupData['nakshatra'] as List<dynamic>?)?.cast<LookupOption>() ?? <LookupOption>[],
           hint: 'Select Nakshatra',
           onChanged: (value) => setState(() => _nakshatra = value),
         ),
@@ -339,6 +338,13 @@ class _EditHoroscopePageState extends State<EditHoroscopePage> {
           hint: 'Select Manglik',
           onChanged: (value) => setState(() => _manglik = value),
         ),
+        jsFieldGap,
+        JsRadioRow(
+          label: 'Horoscope match',
+          value: _horoscopeMatch,
+          options: optionsOf(horoscopeMatchChoices),
+          onChanged: (value) => setState(() => _horoscopeMatch = value),
+        ),
       ],
     );
   }
@@ -369,11 +375,14 @@ class _KundliHowTo extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
       decoration: BoxDecoration(color: Js.lavender, borderRadius: BorderRadius.circular(12)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('How Kundli Milan works', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Js.ink)),
+        const Text('How Kundli Milan works',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Js.ink)),
         step('1', 'Add your date, time and place of birth below. It takes a minute and is needed only once.'),
         step('2', 'We make your Janampatri (birth chart) from these details.'),
-        step('3', 'Every profile that has birth details then shows your Guna match out of 36, with Manglik and dosh checks.'),
-        step('4', 'If a profile has no birth details yet, tap "Request Horoscope" on it and they are asked to add theirs.'),
+        step('3',
+            'Every profile that has birth details then shows your Guna match out of 36, with Manglik and dosh checks.'),
+        step('4',
+            'If a profile has no birth details yet, tap "Request Horoscope" on it and they are asked to add theirs.'),
       ]),
     );
   }

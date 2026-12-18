@@ -44,8 +44,7 @@ class _EditEducationPageState extends State<EditEducationPage> {
   Future<void> _loadData() async {
     setState(() => _isLoading = true);
     try {
-      final lookupProvider =
-          Provider.of<LookupProvider>(context, listen: false);
+      final lookupProvider = Provider.of<LookupProvider>(context, listen: false);
       await lookupProvider.loadLookupData();
 
       final response = await _profileService.getUserProfileData();
@@ -55,11 +54,9 @@ class _EditEducationPageState extends State<EditEducationPage> {
 
         setState(() {
           _profileData = data;
-          _aboutEducationController.text =
-              education['aboutEducation']?.toString() ?? '';
+          _aboutEducationController.text = education['aboutEducation']?.toString() ?? '';
           _qualification = education['qualification']?.toString();
-          _otherUGDegreeController.text =
-              education['otherUGDegree']?.toString() ?? '';
+          _otherUGDegreeController.text = education['otherUGDegree']?.toString() ?? '';
           _schoolController.text = education['school']?.toString() ?? '';
         });
       }
@@ -105,7 +102,7 @@ class _EditEducationPageState extends State<EditEducationPage> {
               backgroundColor: Colors.green,
             ),
           );
-          context.go('/my-profile');
+          context.canPop() ? context.pop() : context.go('/my-profile');
         }
       } else {
         throw Exception(response['message'] ?? 'Failed to update profile');
@@ -136,8 +133,7 @@ class _EditEducationPageState extends State<EditEducationPage> {
         children: [
           const SizedBox(height: 80),
           Text(_error ?? 'Failed to load profile',
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: AppColors.error)),
+              textAlign: TextAlign.center, style: const TextStyle(color: AppColors.error)),
           const SizedBox(height: 16),
           Center(
             child: TextButton(

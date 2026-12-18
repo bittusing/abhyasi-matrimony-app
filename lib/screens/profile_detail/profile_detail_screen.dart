@@ -5,6 +5,7 @@ import '../../theme/colors.dart';
 import '../../services/profile_service.dart';
 import '../../widgets/common/confirm_modal.dart';
 import '../../utils/profile_utils.dart';
+import '../../config/api_config.dart';
 
 class ProfileDetailScreen extends StatefulWidget {
   final String profileId;
@@ -69,7 +70,7 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen>
       return {
         'id': picId,
         'url':
-            'https://backendapp.connectingheart.co.in/api/profile/file/$clientID/$picId',
+            '${ApiConfig.backendBaseUrl}/api/profile/file/$clientID/$picId',
         'primary': pic['primary'] ?? false,
       };
     }).toList();

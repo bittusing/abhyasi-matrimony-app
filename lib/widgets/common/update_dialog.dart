@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../config/store_links.dart';
 import '../../theme/colors.dart';
 
 class UpdateDialog extends StatelessWidget {
@@ -14,8 +15,7 @@ class UpdateDialog extends StatelessWidget {
 
   Future<void> _openPlayStore(BuildContext context) async {
     try {
-      const playStoreUrl = 'https://play.google.com/store/apps/details?id=digi.coder.connectingheart';
-      final url = Uri.parse(playStoreUrl);
+      final url = Uri.parse(StoreLinks.playStore);
       
       if (await canLaunchUrl(url)) {
         await launchUrl(

@@ -11,6 +11,8 @@ import 'navigation/app_router.dart';
 import 'services/settings_service.dart';
 import 'providers/member_provider.dart';
 import 'services/chat_socket.dart';
+import 'services/version_service.dart';
+import 'widgets/common/force_update_gate.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -44,6 +46,7 @@ class _AbhyasiMatrimonyAppState extends State<AbhyasiMatrimonyApp> {
     super.initState();
     _auth.addListener(_onAuthChanged);
     SettingsService.load();
+    VersionService.instance.currentVersion();
   }
 
   void _onAuthChanged() {
@@ -73,6 +76,8 @@ class _AbhyasiMatrimonyAppState extends State<AbhyasiMatrimonyApp> {
         theme: AppTheme.lightTheme,
         themeMode: ThemeMode.light,
         routerConfig: _router,
+        // Older apps are stopped here until they are updated (version set in the admin panel).
+        builder: (context, child) => ForceUpdateGate(child: child ?? const SizedBox.shrink()),
       ),
     );
   }
