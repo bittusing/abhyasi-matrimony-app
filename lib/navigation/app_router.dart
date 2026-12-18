@@ -47,10 +47,13 @@ import '../member/profile/profile_screen.dart';
 import '../member/activity/inbox.dart';
 import '../member/messenger/chat_screen.dart';
 import '../member/settings/account_settings_screen.dart';
+import '../member/settings/privacy_settings_screen.dart';
 import '../member/settings/search_by_id_screen.dart';
 import '../member/astro/kundli_screens.dart';
 import '../member/profile/profile_pager.dart';
 import '../member/stories/success_stories_screen.dart';
+import '../member/spotlight/spotlight_screen.dart';
+import '../member/membership/mini_packs.dart';
 import '../member/settings/safety_center_screen.dart';
 import '../models/profile_models.dart';
 import '../providers/auth_provider.dart';
@@ -77,8 +80,7 @@ GoRouter createAppRouter(AuthProvider authProvider) {
       }
 
       final isLoggedIn = authProvider.isAuthenticated;
-      final isGoingToLogin =
-          currentPath == '/login' || currentPath == '/register' || currentPath == '/welcome';
+      final isGoingToLogin = currentPath == '/login' || currentPath == '/register' || currentPath == '/welcome';
       final isGoingToForgotPassword = currentPath == '/forgot-password';
 
       // If logged in and trying to access login/register, redirect based on screenName
@@ -88,10 +90,7 @@ GoRouter createAppRouter(AuthProvider authProvider) {
 
       // Pages that everybody may read, also while registering
       const publicPages = ['/terms', '/privacy', '/policy'];
-      if (!isLoggedIn &&
-          !isGoingToLogin &&
-          !isGoingToForgotPassword &&
-          !publicPages.contains(currentPath)) {
+      if (!isLoggedIn && !isGoingToLogin && !isGoingToForgotPassword && !publicPages.contains(currentPath)) {
         return '/welcome';
       }
 
@@ -160,8 +159,7 @@ GoRouter createAppRouter(AuthProvider authProvider) {
       // Member area: Matches, Activity, Messenger, Member
       GoRoute(
         path: '/',
-        builder: (context, state) => MemberShell(
-            initialTab: int.tryParse(state.uri.queryParameters['tab'] ?? '') ?? 0),
+        builder: (context, state) => MemberShell(initialTab: int.tryParse(state.uri.queryParameters['tab'] ?? '') ?? 0),
       ),
       // Old pages of the five-tab app now open the matching tab
       GoRoute(path: '/search', redirect: (_, __) => '/'),
@@ -169,8 +167,10 @@ GoRouter createAppRouter(AuthProvider authProvider) {
       GoRoute(path: '/profiles', redirect: (_, __) => '/'),
       GoRoute(path: '/profile-visitors', redirect: (_, __) => '/inbox?title=Profile%20Visits&lists=visitors'),
       GoRoute(path: '/membership', redirect: (_, __) => '/?tab=3'),
-      GoRoute(path: '/spotlight', redirect: (_, __) => '/?tab=3'),
-      GoRoute(path: '/contacts', redirect: (_, __) => '/inbox?title=Contacts&lists=contactsViewed,sharedWithMe,sharedByMe'),
+      GoRoute(path: '/spotlight', builder: (_, __) => const SpotlightScreen()),
+      GoRoute(path: '/packs', builder: (_, s) => MiniPacksScreen(only: s.uri.queryParameters['type'])),
+      GoRoute(
+          path: '/contacts', redirect: (_, __) => '/inbox?title=Contacts&lists=contactsViewed,sharedWithMe,sharedByMe'),
       GoRoute(
         path: '/inbox',
         builder: (context, state) {
@@ -207,6 +207,7 @@ GoRouter createAppRouter(AuthProvider authProvider) {
       GoRoute(path: '/account-settings', builder: (context, state) => const AccountSettingsScreen()),
       GoRoute(path: '/safety', builder: (context, state) => const SafetyCenterScreen()),
       GoRoute(path: '/privacy-settings', builder: (context, state) => const PrivacySettingsScreen()),
+      GoRoute(path: '/hide-delete-profile', builder: (context, state) => const HideDeleteProfileScreen()),
       // Profile Detail
       GoRoute(
         path: '/profile/:id',
@@ -221,8 +222,7 @@ GoRouter createAppRouter(AuthProvider authProvider) {
       GoRoute(
         path: '/search-results',
         builder: (context, state) {
-          final filters =
-              state.extra as ProfileSearchPayload? ?? ProfileSearchPayload();
+          final filters = state.extra as ProfileSearchPayload? ?? ProfileSearchPayload();
           return SearchResultsScreen(filters: filters);
         },
       ),
@@ -347,7 +347,7 @@ GoRouter createAppRouter(AuthProvider authProvider) {
       ),
       GoRoute(
         path: '/edit-horoscope',
-        builder: (context, state) => const EditHoroscopePage(),
+        builder: (context, state) => EditHoroscopePage(forKundli: state.uri.queryParameters['for'] == 'kundli'),
       ),
       GoRoute(
         path: '/edit-lifestyle',

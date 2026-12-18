@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import '../../services/member_api.dart';
 import 'profile_screen.dart';
 
 /// The list a profile was opened from, so a sideways swipe moves to the next or previous one.
@@ -27,6 +28,19 @@ class _ProfilePagerState extends State<ProfilePager> {
   late final PageController _pages = PageController(initialPage: widget.nav.index);
   double _overscroll = 0;
   bool _moving = false;
+  final _visited = <String>{};
+
+  @override
+  void initState() {
+    super.initState();
+    _visit(widget.nav.index);
+  }
+
+  /// Pages are loaded ahead without counting as a visit; landing on one records it.
+  void _visit(int i) {
+    final id = widget.nav.ids[i];
+    if (_visited.add(id)) MemberApi.instance.profileDetail(id).ignore();
+  }
 
   @override
   void dispose() {
@@ -61,7 +75,10 @@ class _ProfilePagerState extends State<ProfilePager> {
       child: PageView.builder(
         controller: _pages,
         itemCount: ids.length,
-        itemBuilder: (context, i) => ProfileScreen(key: ValueKey(ids[i]), id: ids[i]),
+        // builds the next and previous profile too, so a swipe lands on a loaded page
+        allowImplicitScrolling: true,
+        onPageChanged: _visit,
+        itemBuilder: (context, i) => ProfileScreen(key: ValueKey(ids[i]), id: ids[i], inPager: true),
       ),
     );
   }

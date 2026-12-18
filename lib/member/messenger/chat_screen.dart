@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../config/api_config.dart';
+import '../../models/member_card.dart';
 import '../../providers/member_provider.dart';
 import '../../services/api_client.dart';
 import '../../services/chat_socket.dart';
@@ -20,8 +22,18 @@ class _Msg {
   bool read;
   bool delivered;
   bool failed = false;
-  _Msg({this.id, this.tempId, required this.mine, required this.text, required this.time,
-      this.read = false, this.delivered = false});
+
+  /// An interest sent or accepted, shown as a small card among the messages.
+  final bool event;
+  _Msg(
+      {this.id,
+      this.tempId,
+      required this.mine,
+      required this.text,
+      required this.time,
+      this.read = false,
+      this.delivered = false,
+      this.event = false});
 }
 
 /// One conversation, live over the socket like on the website.
@@ -49,6 +61,10 @@ class _ChatScreenState extends State<ChatScreen> {
   Timer? _typingOff;
   Timer? _myTyping;
   String? _blocked;
+  MemberCard? _card;
+  String _phone = '';
+  String _line1 = '';
+  String _line2 = '';
 
   @override
   void initState() {
@@ -57,6 +73,7 @@ class _ChatScreenState extends State<ChatScreen> {
     _socket.connect().then((_) => _socket.watch(widget.otherId));
     _sub = _socket.events.listen(_onEvent);
     _load();
+    _loadCard();
     _scroll.addListener(() {
       if (_scroll.position.pixels > _scroll.position.maxScrollExtent - 200) _loadOlder();
     });
@@ -91,6 +108,52 @@ class _ChatScreenState extends State<ChatScreen> {
     if (mounted) setState(() => _loading = false);
   }
 
+  /// Name, age, last seen and the lines under it, like the profile card (no visit is recorded).
+  Future<void> _loadCard() async {
+    try {
+      final d = await MemberApi.instance.profileDetail(widget.otherId, preview: true);
+      final misc = (d['miscellaneous'] as Map?)?.cast<String, dynamic>() ?? const {};
+      final critical = (d['critical'] as Map?)?.cast<String, dynamic>() ?? const {};
+      final basic = (d['basic'] as Map?)?.cast<String, dynamic>() ?? const {};
+      final career = (d['career'] as Map?)?.cast<String, dynamic>() ?? const {};
+      String? v(dynamic x) => x == null || '$x'.trim().isEmpty || '$x' == 'NA' ? null : '$x'.trim();
+      final height = v(basic['height'])?.split(' (').first;
+      final contact = (misc['contact'] as Map?) ?? (d['contact'] as Map?) ?? const {};
+      final parts = '${critical['dob'] ?? ''}'.split('/');
+      if (!mounted) return;
+      setState(() {
+        _card = MemberCard.fromJson({
+          ...misc,
+          'clientID': widget.otherId,
+          'dob': parts.length == 3 ? '${parts[2]}-${parts[1]}-${parts[0]}' : null,
+          'gender': misc['gender'] == 'Female' ? 'F' : 'M',
+        });
+        _line1 = [height, v(career['occupation'])].whereType<String>().join(' • ');
+        _line2 = [
+          [v(basic['religion']), v(basic['cast'])].whereType<String>().join(' - '),
+          v(career['income']),
+        ].whereType<String>().where((x) => x.isNotEmpty).join(' • ');
+        final open = misc['isUnlocked'] == true || misc['contactSharedWithMe'] == true;
+        _phone = open ? '${contact['phoneNumber'] ?? ''}' : '';
+      });
+    } catch (_) {}
+  }
+
+  void _viewContact() => context.push('/profile/${widget.otherId}');
+
+  Future<void> _whatsApp() async {
+    final digits = _phone.replaceAll(RegExp(r'[^0-9]'), '');
+    if (digits.isEmpty) {
+      jsToast(context, 'View their contact first to send a WhatsApp message');
+      _viewContact();
+      return;
+    }
+    final uri = Uri.parse('https://wa.me/${digits.length == 10 ? '91$digits' : digits}');
+    if (!await launchUrl(uri, mode: LaunchMode.externalApplication) && mounted) {
+      jsToast(context, 'WhatsApp is not installed');
+    }
+  }
+
   bool _loadingOlder = false;
   Future<void> _loadOlder() async {
     if (!_hasMore || _loadingOlder) return;
@@ -115,7 +178,22 @@ class _ChatScreenState extends State<ChatScreen> {
             time: DateTime.tryParse('${m['createdAt']}')?.toLocal() ?? DateTime.now(),
             read: m['isRead'] == true,
             delivered: true,
-          )
+          ),
+      if (!older)
+        for (final e in (data['events'] as List?) ?? const [])
+          if (e is Map)
+            _Msg(
+              mine: e['mine'] == true,
+              event: true,
+              delivered: true,
+              id: 'event-${e['type']}',
+              text: switch ('${e['type']}') {
+                'superInterestSent' => e['mine'] == true ? 'You sent a Super Interest' : 'They sent a Super Interest',
+                'interestAccepted' => e['mine'] == true ? 'You accepted their interest' : 'They accepted your interest',
+                _ => e['mine'] == true ? 'You sent interest' : 'They sent interest',
+              },
+              time: DateTime.tryParse('${e['at']}')?.toLocal() ?? DateTime.now(),
+            ),
     ]..sort((a, b) => b.time.compareTo(a.time));
     setState(() {
       _hasMore = data['hasMore'] == true;
@@ -198,66 +276,146 @@ class _ChatScreenState extends State<ChatScreen> {
   Widget build(BuildContext context) {
     final online = context.watch<ChatSocket>().online.contains(widget.otherId);
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F4F2),
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.white,
-        titleSpacing: 0,
-        title: InkWell(
-          onTap: () => context.push('/profile/${widget.otherId}'),
-          child: Row(children: [
-            MemberAvatar(url: _photo, size: 40, name: _name, online: online),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(_name, style: Js.h3.copyWith(fontSize: 17), maxLines: 1, overflow: TextOverflow.ellipsis),
-                Text(_theyType ? 'typing…' : online ? 'Online' : 'Offline',
-                    style: TextStyle(fontSize: 13, color: _theyType || online ? Js.green : Js.muted)),
+      backgroundColor: Colors.white,
+      body: SafeArea(
+        bottom: false,
+        child: Column(children: [
+          _header(online),
+          Expanded(
+            child: _loading
+                ? const Center(child: CircularProgressIndicator(color: Js.red))
+                : _blocked != null
+                    ? Center(
+                        child: Padding(
+                            padding: const EdgeInsets.all(30), child: Text(_blocked!, textAlign: TextAlign.center)))
+                    : _messages.isEmpty
+                        ? Center(
+                            child: Padding(
+                              padding: const EdgeInsets.all(30),
+                              child: Text('Say hello to $_name 👋\nBe polite and get to know each other.',
+                                  textAlign: TextAlign.center, style: Js.body.copyWith(color: Js.muted)),
+                            ),
+                          )
+                        // Newest at the bottom, but a short chat starts at the top like the reference app.
+                        : Align(
+                            alignment: Alignment.topCenter,
+                            child: ListView.builder(
+                              controller: _scroll,
+                              reverse: true,
+                              shrinkWrap: true,
+                              padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+                              itemCount: _messages.length,
+                              itemBuilder: (context, i) {
+                                final m = _messages[i];
+                                final next = i + 1 < _messages.length ? _messages[i + 1] : null;
+                                final newDay =
+                                    next == null || DateUtils.dateOnly(next.time) != DateUtils.dateOnly(m.time);
+                                return Column(children: [
+                                  if (newDay && _messages.length > 1) _DayLabel(m.time),
+                                  _Bubble(m: m),
+                                ]);
+                              },
+                            ),
+                          ),
+          ),
+          if (_blocked == null) _composer(),
+        ]),
+      ),
+    );
+  }
+
+  Widget _header(bool online) {
+    final c = _card;
+    final age = c?.age;
+    final status = _theyType
+        ? 'typing…'
+        : online
+            ? 'Online now'
+            : c?.lastActiveAt != null
+                ? 'Last seen on ${DateFormat('d MMM yy').format(c!.lastActiveAt!.toLocal())}'
+                : null;
+    final line1 = _line1;
+    final line2 = _line2;
+    const sub = TextStyle(fontSize: 13, color: Js.text, height: 1.35);
+    return Container(
+      decoration: const BoxDecoration(color: Colors.white, border: Border(bottom: BorderSide(color: Js.line))),
+      padding: const EdgeInsets.fromLTRB(4, 6, 4, 10),
+      child: Column(children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+          IconButton(
+            tooltip: 'Back',
+            icon: const Icon(Icons.arrow_back_ios_new, size: 20, color: Js.ink),
+            onPressed: () => context.pop(),
+          ),
+          Expanded(
+            child: InkWell(
+              onTap: () => context.push('/profile/${widget.otherId}'),
+              child: Row(children: [
+                MemberAvatar(url: _photo, size: 64, name: _name, online: online),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(age == null ? _name : '$_name, $age',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Js.ink)),
+                    if (status != null)
+                      Text(status,
+                          style: TextStyle(
+                              fontSize: 12.5,
+                              fontStyle: FontStyle.italic,
+                              color: _theyType || online ? Js.green : Js.text)),
+                    if (line1.isNotEmpty) Text(line1, maxLines: 1, overflow: TextOverflow.ellipsis, style: sub),
+                    if (line2.isNotEmpty) Text(line2, maxLines: 1, overflow: TextOverflow.ellipsis, style: sub),
+                  ]),
+                ),
               ]),
             ),
+          ),
+          PopupMenuButton<String>(
+            icon: const Icon(Icons.more_vert, color: Js.ink),
+            color: Colors.white,
+            onSelected: (_) => context.push('/profile/${widget.otherId}'),
+            itemBuilder: (_) => const [PopupMenuItem(value: 'profile', child: Text('View Profile'))],
+          ),
+        ]),
+        const SizedBox(height: 8),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          child: Row(children: [
+            Expanded(
+                child: _pill(
+                    const Icon(Icons.contact_page_outlined, size: 17, color: Js.ink), 'View contact', _viewContact)),
+            const SizedBox(width: 8),
+            Expanded(
+                child: _pill(const Icon(Icons.chat, size: 16, color: Color(0xFF25D366)), 'Send WhatsApp', _whatsApp)),
           ]),
         ),
-      ),
-      body: Column(children: [
-        Expanded(
-          child: _loading
-              ? const Center(child: CircularProgressIndicator(color: Js.red))
-              : _blocked != null
-                  ? Center(child: Padding(padding: const EdgeInsets.all(30), child: Text(_blocked!, textAlign: TextAlign.center)))
-                  : _messages.isEmpty
-                      ? Center(
-                          child: Padding(
-                            padding: const EdgeInsets.all(30),
-                            child: Text('Say hello to $_name 👋\nBe polite and get to know each other.',
-                                textAlign: TextAlign.center, style: Js.body.copyWith(color: Js.muted)),
-                          ),
-                        )
-                      : ListView.builder(
-                          controller: _scroll,
-                          reverse: true,
-                          padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
-                          itemCount: _messages.length,
-                          itemBuilder: (context, i) {
-                            final m = _messages[i];
-                            final next = i + 1 < _messages.length ? _messages[i + 1] : null;
-                            final newDay = next == null ||
-                                DateUtils.dateOnly(next.time) != DateUtils.dateOnly(m.time);
-                            return Column(children: [
-                              if (newDay) _DayLabel(m.time),
-                              _Bubble(m: m),
-                            ]);
-                          },
-                        ),
-        ),
-        if (_blocked == null) _composer(),
       ]),
     );
   }
 
+  Widget _pill(Widget icon, String label, VoidCallback onTap) => Material(
+        color: const Color(0xFFF1F3F6),
+        borderRadius: BorderRadius.circular(20),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(20),
+          onTap: onTap,
+          child: SizedBox(
+            height: 36,
+            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              icon,
+              const SizedBox(width: 6),
+              Text(label, style: const TextStyle(fontSize: 13.5, color: Js.ink)),
+            ]),
+          ),
+        ),
+      );
+
   Widget _composer() => SafeArea(
         top: false,
         child: Container(
-          padding: const EdgeInsets.fromLTRB(10, 8, 8, 8),
+          padding: const EdgeInsets.fromLTRB(14, 8, 14, 10),
           color: Colors.white,
           child: Row(children: [
             Expanded(
@@ -268,20 +426,23 @@ class _ChatScreenState extends State<ChatScreen> {
                 textCapitalization: TextCapitalization.sentences,
                 onChanged: _onTyping,
                 decoration: InputDecoration(
-                  hintText: 'Write a message',
+                  hintText: 'Enter Message!',
+                  hintStyle: const TextStyle(color: Js.muted, fontSize: 16),
                   filled: true,
-                  fillColor: Js.greyBg,
+                  fillColor: const Color(0xFFF1F3F6),
                   contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(26), borderSide: BorderSide.none),
                 ),
               ),
             ),
             const SizedBox(width: 8),
-            Material(
-              color: Js.red,
-              shape: const CircleBorder(),
-              child: IconButton(
-                  onPressed: _send, icon: const Icon(Icons.send_rounded, color: Colors.white)),
+            ValueListenableBuilder<TextEditingValue>(
+              valueListenable: _input,
+              builder: (_, v, __) => Material(
+                color: v.text.trim().isEmpty ? const Color(0xFFF59AAA) : Js.red,
+                shape: const CircleBorder(),
+                child: IconButton(onPressed: _send, icon: const Icon(Icons.send_outlined, color: Colors.white)),
+              ),
             ),
           ]),
         ),
@@ -319,31 +480,31 @@ class _Bubble extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tick = m.failed
-        ? const Icon(Icons.error_outline, size: 15, color: Colors.white)
-        : Icon(m.id == null ? Icons.schedule : m.delivered || m.read ? Icons.done_all : Icons.done,
-            size: 15, color: m.read ? const Color(0xFF9FE3FF) : Colors.white70);
+        ? const Icon(Icons.error_outline, size: 14, color: Js.red)
+        : Icon(
+            m.id == null
+                ? Icons.schedule
+                : m.delivered || m.read
+                    ? Icons.done_all
+                    : Icons.done,
+            size: 14,
+            color: m.read ? const Color(0xFF2B8BD6) : Js.text);
     return Align(
       alignment: m.mine ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
-        margin: const EdgeInsets.only(bottom: 6),
-        constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.76),
-        padding: const EdgeInsets.fromLTRB(14, 9, 12, 7),
+        margin: const EdgeInsets.only(bottom: 10),
+        constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.72),
+        padding: const EdgeInsets.fromLTRB(16, 10, 12, 8),
         decoration: BoxDecoration(
-          color: m.mine ? Js.red : Colors.white,
-          borderRadius: BorderRadius.only(
-            topLeft: const Radius.circular(18),
-            topRight: const Radius.circular(18),
-            bottomLeft: Radius.circular(m.mine ? 18 : 4),
-            bottomRight: Radius.circular(m.mine ? 4 : 18),
-          ),
+          color: m.event || m.mine ? const Color(0xFFFFE4E8) : const Color(0xFFF1F3F6),
+          borderRadius: BorderRadius.circular(4),
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Text(m.text, style: TextStyle(fontSize: 16, color: m.mine ? Colors.white : Js.ink)),
-          const SizedBox(height: 3),
+          Text(m.text, style: const TextStyle(fontSize: 15, color: Js.ink, height: 1.3)),
+          const SizedBox(height: 4),
           Row(mainAxisSize: MainAxisSize.min, children: [
-            Text(DateFormat('h:mm a').format(m.time),
-                style: TextStyle(fontSize: 11, color: m.mine ? Colors.white70 : Js.muted)),
-            if (m.mine) ...[const SizedBox(width: 4), tick],
+            Text(DateFormat('d MMM, h:mm a').format(m.time), style: const TextStyle(fontSize: 10.5, color: Js.text)),
+            if (m.mine && !m.event) ...[const SizedBox(width: 5), tick],
           ]),
         ]),
       ),

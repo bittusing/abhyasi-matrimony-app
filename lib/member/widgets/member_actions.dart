@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../models/member_card.dart';
 import '../../providers/member_provider.dart';
@@ -12,8 +13,7 @@ import '../member_shell.dart';
 class MemberActions {
   static final _api = MemberApi.instance;
 
-  static Future<bool> _run(BuildContext context, Future<void> Function() action,
-      {String? done}) async {
+  static Future<bool> _run(BuildContext context, Future<void> Function() action, {String? done}) async {
     try {
       await action();
       if (done != null && context.mounted) jsToast(context, done);
@@ -46,25 +46,49 @@ class MemberActions {
   /// Uses one Super Interest from the plan after the member agrees.
   static Future<bool> sendSuperInterest(BuildContext context, MemberCard m) async {
     final member = context.read<MemberProvider>();
-    await member.refreshPlan();
-    if (!context.mounted) return false;
-    final b = member.plan?.benefit('superInterests');
-    if (b == null || (b.remaining ?? 0) <= 0) {
-      await showUpgrade(context,
-          b == null ? 'Super Interest is part of a paid plan.' : 'You have used all your Super Interests.');
+    // What is left in the plan and in bought packs together.
+    int left;
+    try {
+      final r = await _api.addonPacks();
+      left = (((r['balances'] as Map?) ?? const {})['superInterests'] as num?)?.toInt() ?? 0;
+    } on ApiException catch (e) {
+      if (context.mounted) jsToast(context, e.message);
       return false;
+    }
+    if (!context.mounted) return false;
+    if (left <= 0) {
+      final buy = await context.push<bool>('/packs?type=superInterest');
+      if (buy != true || !context.mounted) return false;
+      return sendSuperInterest(context, m);
     }
     final yes = await confirmSpend(context,
         title: 'Send a Super Interest?',
         text: 'Your interest is shown first to ${m.displayName}, with a special badge.',
-        left: '${b.remaining} of ${b.total} Super Interests left');
+        left: '$left Super ${left == 1 ? 'Interest' : 'Interests'} left');
     if (yes != true || !context.mounted) return false;
-    final ok = await _run(context, () => _api.sendInterest(m.id, superInterest: true),
-        done: 'Super Interest sent');
+    final ok = await _run(context, () => _api.sendInterest(m.id, superInterest: true), done: 'Super Interest sent');
     if (ok) {
       m.sentInterest = 'new';
       m.isSuperSent = true;
       member.refreshPlan();
+    }
+    return ok;
+  }
+
+  /// Reminds the member about an interest they have not answered yet (once a day; free 1, plan 3 per interest).
+  static Future<bool> remind(BuildContext context, MemberCard m) async {
+    final next = m.nextReminderAt;
+    if ((m.remindersLeft ?? 1) > 0 && next != null && next.isAfter(DateTime.now())) {
+      jsToast(context, 'You can send the next reminder after ${DateFormat('d MMM, h:mm a').format(next.toLocal())}');
+      return false;
+    }
+    Map<String, dynamic>? r;
+    final ok = await _run(context, () async => r = await _api.remind(m.id));
+    if (ok && r != null) {
+      m.remindersLeft = (r!['remindersLeft'] as num?)?.toInt() ?? 0;
+      m.nextReminderAt = DateTime.tryParse('${r!['nextReminderAt']}');
+      m.reminderCount = (r!['reminderCount'] as num?)?.toInt() ?? m.reminderCount + 1;
+      if (context.mounted) jsToast(context, '${r!['message'] ?? 'Reminder sent'}');
     }
     return ok;
   }
@@ -85,8 +109,7 @@ class MemberActions {
   }
 
   static Future<bool> ignore(BuildContext context, MemberCard m) async {
-    final ok = await _run(context, () => _api.ignore(m.id, true),
-        done: 'You will not see ${m.displayName} again');
+    final ok = await _run(context, () => _api.ignore(m.id, true), done: 'You will not see ${m.displayName} again');
     if (ok) m.isIgnored = true;
     return ok;
   }
@@ -179,8 +202,7 @@ class MemberActions {
             }),
             const SizedBox(height: 6),
             TextButton(
-                onPressed: () => Navigator.pop(sheet),
-                child: const Text('Not now', style: TextStyle(color: Js.muted))),
+                onPressed: () => Navigator.pop(sheet), child: const Text('Not now', style: TextStyle(color: Js.muted))),
           ]),
         ),
       ),

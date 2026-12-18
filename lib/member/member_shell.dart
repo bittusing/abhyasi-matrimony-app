@@ -99,14 +99,14 @@ class _BottomBar extends StatelessWidget {
         decoration: const BoxDecoration(
           color: Colors.white,
           boxShadow: [
-            BoxShadow(color: Color(0x1AE0245E), blurRadius: 18, offset: Offset(0, -4)),
-            BoxShadow(color: Color(0x0F000000), blurRadius: 2, offset: Offset(0, -0.5)),
+            BoxShadow(color: Color(0x12000000), blurRadius: 8, offset: Offset(0, -2)),
           ],
         ),
         child: SafeArea(
           top: false,
-          child: SizedBox(
-            height: 62,
+          child: Container(
+            height: 56,
+            padding: const EdgeInsets.symmetric(horizontal: 20),
             child: Row(children: [
               _item(0, index, Icons.favorite_border, Icons.favorite, 'Matches', 0),
               _item(1, index, Icons.schedule_outlined, Icons.watch_later, 'Activity',
@@ -130,14 +130,14 @@ class _BottomBar extends StatelessWidget {
             isLabelVisible: badge > 0,
             label: Text(badge > 99 ? '99+' : '$badge'),
             backgroundColor: Js.red,
-            child: Icon(sel ? active : icon, color: sel ? Js.red : const Color(0xFF7C828D), size: 27),
+            child: Icon(sel ? active : icon, color: sel ? Js.red : const Color(0xFF6B717C), size: 23),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 3),
           Text(label,
               style: TextStyle(
-                  fontSize: 14,
+                  fontSize: 11,
                   color: sel ? Js.ink : const Color(0xFF5F6670),
-                  fontWeight: sel ? FontWeight.w600 : FontWeight.w400)),
+                  fontWeight: sel ? FontWeight.w500 : FontWeight.w400)),
         ]),
       ),
     );
@@ -156,24 +156,24 @@ class _MemberItem extends StatelessWidget {
       onTap: () => MemberShell.tab.value = 3,
       child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
           decoration: BoxDecoration(
             color: selected ? Js.red : Colors.transparent,
             borderRadius: BorderRadius.circular(4),
-            border: Border.all(color: selected ? Js.red : const Color(0xFF7C828D), width: 1.4),
+            border: Border.all(color: selected ? Js.red : const Color(0xFF6B717C), width: 1.2),
           ),
           child: Text(paid ? 'Pro' : 'Up',
               style: TextStyle(
-                  fontSize: 13.5,
+                  fontSize: 12,
                   fontWeight: FontWeight.w700,
-                  color: selected ? Colors.white : const Color(0xFF7C828D))),
+                  color: selected ? Colors.white : const Color(0xFF6B717C))),
         ),
-        const SizedBox(height: 5),
+        const SizedBox(height: 4),
         Text(paid ? 'Member' : 'Upgrade',
             style: TextStyle(
-                fontSize: 14,
+                fontSize: 11,
                 color: selected ? Js.ink : const Color(0xFF5F6670),
-                fontWeight: selected ? FontWeight.w600 : FontWeight.w400)),
+                fontWeight: selected ? FontWeight.w500 : FontWeight.w400)),
       ]),
     );
   }

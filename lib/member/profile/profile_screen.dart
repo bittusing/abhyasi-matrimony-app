@@ -12,11 +12,18 @@ import '../../services/member_api.dart';
 import '../../theme/js.dart';
 import '../widgets/member_actions.dart';
 import '../widgets/member_header.dart';
+import '../widgets/vibes.dart';
 
 /// Another member's profile: big photo, section tabs that jump down the page, and the action bar.
 class ProfileScreen extends StatefulWidget {
   final String id;
-  const ProfileScreen({super.key, required this.id});
+
+  /// The member's own profile as others see it: no action bar, no visit.
+  final bool ownPreview;
+
+  /// Loaded inside a pager: fetched without recording a visit; the pager records it.
+  final bool inPager;
+  const ProfileScreen({super.key, required this.id, this.ownPreview = false, this.inPager = false});
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
@@ -33,7 +40,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
   final _scroll = ScrollController();
   Map<String, dynamic>? _d;
   String? _error;
-  int _photo = 0;
   bool _busy = false;
   late List<_Section> _sections;
   int _activeTab = 0;
@@ -69,9 +75,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> _load() async {
-    _loadKundli();
+    if (!widget.ownPreview) _loadKundli();
     try {
-      final d = await _api.profileDetail(widget.id);
+      final d = await _api.profileDetail(widget.id, preview: widget.ownPreview || widget.inPager);
       if (!mounted) return;
       final misc = (d['miscellaneous'] as Map?)?.cast<String, dynamic>() ?? const {};
       final critical = (d['critical'] as Map?)?.cast<String, dynamic>() ?? const {};
@@ -123,7 +129,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final ctx = _sections[i].key.currentContext;
     if (ctx != null) {
       Scrollable.ensureVisible(ctx,
-          duration: const Duration(milliseconds: 350), curve: Curves.easeOut, alignmentPolicy: ScrollPositionAlignmentPolicy.explicit, alignment: 0.0);
+          duration: const Duration(milliseconds: 350),
+          curve: Curves.easeOut,
+          alignmentPolicy: ScrollPositionAlignmentPolicy.explicit,
+          alignment: 0.0);
     }
   }
 
@@ -136,34 +145,37 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (_d == null) {
-      return Scaffold(
-        appBar: AppBar(),
-        body: Center(
-          child: _error == null
-              ? const CircularProgressIndicator(color: Js.red)
-              : Padding(padding: const EdgeInsets.all(30), child: Text(_error!, textAlign: TextAlign.center)),
-        ),
-      );
-    }
-    final h = MediaQuery.of(context).size.height;
+    if (_d == null) return _skeleton();
+    final mq = MediaQuery.of(context);
+    final h = mq.size.height;
     return Scaffold(
       backgroundColor: const Color(0xFFF6F6F7),
       body: Stack(children: [
         CustomScrollView(controller: _scroll, slivers: [
           SliverAppBar(
-            expandedHeight: h * 0.6,
+            // The rounded sheet with the section names starts at 52% of the screen.
+            expandedHeight: h * 0.52 + _lip - mq.padding.top,
             pinned: true,
             backgroundColor: Colors.white,
             surfaceTintColor: Colors.white,
             leading: _circle(Icons.arrow_back, () => context.pop()),
             actions: [
-              if (_photos.length > 1)
+              if (misc['albumLocked'] == true)
+                // Album privacy: only the main photo is shown; the pill says how many there are and why.
                 Padding(
                   padding: const EdgeInsets.only(right: 6),
-                  child: _pill(Icons.photo_library_outlined, '${_photos.length}', () => _jump(_sections.indexWhere((s) => s.title == 'Photos'))),
+                  child: _pill(
+                      Icons.lock_outline,
+                      '${misc['photoCount'] ?? _photos.length}',
+                      () => jsToast(
+                          context, '${misc['albumReason'] ?? 'This member shows all photos to some members only'}')),
+                )
+              else if (_photos.length > 1)
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: _pill(Icons.photo_library_outlined, '${_photos.length}', () => _gallery(0)),
                 ),
-              _circle(Icons.more_vert, _more),
+              if (!widget.ownPreview) _circle(Icons.more_vert, _more),
               const SizedBox(width: 8),
             ],
             flexibleSpace: FlexibleSpaceBar(
@@ -175,7 +187,28 @@ class _ProfileScreenState extends State<ProfileScreen> {
           SliverToBoxAdapter(child: _body()),
           const SliverToBoxAdapter(child: SizedBox(height: 130)),
         ]),
-        Positioned(left: 14, right: 14, bottom: 16, child: SafeArea(top: false, child: _actionBar())),
+        if (widget.ownPreview)
+          Positioned(
+            left: 14,
+            right: 14,
+            bottom: 16,
+            child: SafeArea(
+              top: false,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                decoration: BoxDecoration(color: Js.darkBar, borderRadius: BorderRadius.circular(14)),
+                child: const Row(children: [
+                  Icon(Icons.visibility_outlined, color: Colors.white, size: 20),
+                  SizedBox(width: 10),
+                  Expanded(
+                      child: Text('This is how other members see your profile',
+                          style: TextStyle(color: Colors.white, fontSize: 14))),
+                ]),
+              ),
+            ),
+          )
+        else
+          Positioned(left: 14, right: 14, bottom: 16, child: SafeArea(top: false, child: _actionBar())),
       ]),
     );
   }
@@ -225,19 +258,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           if (ok) misc['photoRequested'] = true;
                           return ok;
                         }),
-                style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white70)),
-                child: Text(misc['photoRequested'] == true ? 'Photo requested' : misc['photosHidden'] == true ? 'Photos are private · Request' : 'Request photo'),
+                style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.white, side: const BorderSide(color: Colors.white70)),
+                child: Text(misc['photoRequested'] == true
+                    ? 'Photo requested'
+                    : misc['photosHidden'] == true
+                        ? 'Photos are private · Request'
+                        : 'Request photo'),
               ),
           ]),
         )
       else
-        PageView.builder(
-          itemCount: photos.length,
-          onPageChanged: (i) => setState(() => _photo = i),
-          itemBuilder: (_, i) => GestureDetector(
-            onTap: () => _gallery(i),
-            child: CachedNetworkImage(imageUrl: photos[i], fit: BoxFit.cover, alignment: const Alignment(0, -0.4)),
-          ),
+        GestureDetector(
+          onTap: () => _gallery(0),
+          child: CachedNetworkImage(
+              imageUrl: photos.first,
+              fit: BoxFit.cover,
+              alignment: const Alignment(0, -0.4),
+              fadeInDuration: const Duration(milliseconds: 150)),
         ),
       const IgnorePointer(
         child: DecoratedBox(
@@ -251,22 +289,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
         ),
       ),
-      if (photos.length > 1)
-        Positioned(
-          top: 100,
-          left: 0,
-          right: 0,
-          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            for (var i = 0; i < photos.length; i++)
-              Container(
-                width: i == _photo ? 18 : 7,
-                height: 7,
-                margin: const EdgeInsets.symmetric(horizontal: 3),
-                decoration: BoxDecoration(
-                    color: i == _photo ? Colors.white : Colors.white54, borderRadius: BorderRadius.circular(4)),
-              ),
-          ]),
-        ),
       Positioned(
         left: 0,
         right: 0,
@@ -274,10 +296,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
         child: IgnorePointer(
           ignoring: false,
           child: Column(children: [
+            if (_badge != null) ...[
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(color: _badge!.$2, borderRadius: BorderRadius.circular(4)),
+                child: Text(_badge!.$1,
+                    style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600)),
+              ),
+              const SizedBox(height: 4),
+            ],
             Row(mainAxisAlignment: MainAxisAlignment.center, children: [
               Flexible(
                 child: Text('${misc['displayName'] ?? ''}${age == null ? '' : ', $age'}',
-                    style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w700),
+                    style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w700),
                     overflow: TextOverflow.ellipsis),
               ),
               if (misc['isVerified'] == true) ...[
@@ -285,11 +316,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 const Icon(Icons.verified, color: Color(0xFF4FA3F7), size: 24),
               ],
             ]),
-            const SizedBox(height: 10),
-            Wrap(spacing: 8, alignment: WrapAlignment.center, children: [
-              if (misc['goldBadge'] == true) _tag('Gold member'),
-              if (misc['isSpotlight'] == true) _tag('Spotlight'),
-              if (_d?['matchPercentage'] != null) _tag('${_d!['matchPercentage']}% match'),
+            const SizedBox(height: 8),
+            Wrap(spacing: 6, alignment: WrapAlignment.center, children: [
+              if (_d?['matchPercentage'] != null && !widget.ownPreview) _tag('${_d!['matchPercentage']}% match'),
               GestureDetector(
                 onTap: () {
                   Clipboard.setData(ClipboardData(text: 'ABH-${misc['heartsId']}'));
@@ -305,9 +334,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
                 color: Colors.white12,
                 child: Text('Profile managed by ${about['managedBy']}',
-                    style: const TextStyle(color: Colors.white, fontStyle: FontStyle.italic, fontSize: 15)),
+                    style: const TextStyle(color: Colors.white, fontStyle: FontStyle.italic, fontSize: 14)),
               ),
-            const SizedBox(height: 12),
+            // the top of the rounded sheet, drawn over the photo
+            Container(
+              height: _lip,
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+              ),
+            ),
           ]),
         ),
       ),
@@ -315,17 +351,81 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Widget _tag(String text, {IconData? icon}) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
         decoration: BoxDecoration(
-          color: Colors.black38,
-          borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: Colors.white30),
+          color: Colors.black26,
+          borderRadius: BorderRadius.circular(4),
+          border: Border.all(color: Colors.white38, width: 0.8),
         ),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Text(text, style: const TextStyle(color: Colors.white, fontSize: 13.5)),
-          if (icon != null) ...[const SizedBox(width: 5), Icon(icon, size: 14, color: Colors.white)],
+          Text(text, style: const TextStyle(color: Colors.white, fontSize: 12)),
+          if (icon != null) ...[const SizedBox(width: 4), Icon(icon, size: 12, color: Colors.white)],
         ]),
       );
+
+  static const double _lip = 18;
+
+  /// The badge over the name: the member's plan, or Spotlight while it is on.
+  (String, Color)? get _badge {
+    final plan = '${misc['planName'] ?? misc['membership'] ?? ''}'.trim();
+    if (misc['isSpotlight'] == true) return ('Spotlight', const Color(0xFFE0782E));
+    if (plan.isNotEmpty && plan.toLowerCase() != 'free') return (plan, Js.red);
+    if (misc['goldBadge'] == true) return ('Gold', const Color(0xFFC9962B));
+    return null;
+  }
+
+  /// Shown while the profile loads, so a swipe lands on the same layout instead of a blank page.
+  Widget _skeleton() {
+    final h = MediaQuery.of(context).size.height;
+    Widget bar(double w, double hh) => Container(
+        width: w,
+        height: hh,
+        decoration: BoxDecoration(color: const Color(0xFFE9EAED), borderRadius: BorderRadius.circular(6)));
+    return Scaffold(
+      backgroundColor: const Color(0xFF15171C),
+      body: Stack(children: [
+        Positioned.fill(
+          child: DecoratedBox(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0xFF262A33), Color(0xFF0E0F12)]),
+            ),
+          ),
+        ),
+        SafeArea(child: Align(alignment: Alignment.topLeft, child: _circle(Icons.arrow_back, () => context.pop()))),
+        Positioned(
+          top: h * 0.52,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          child: Container(
+            decoration: const BoxDecoration(
+                color: Color(0xFFF6F6F7), borderRadius: BorderRadius.vertical(top: Radius.circular(18))),
+            padding: const EdgeInsets.fromLTRB(20, 22, 20, 0),
+            child: _error != null
+                ? Text(_error!, textAlign: TextAlign.center, style: Js.body)
+                : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(children: [
+                      bar(70, 16),
+                      const SizedBox(width: 20),
+                      bar(60, 16),
+                      const SizedBox(width: 20),
+                      bar(80, 16)
+                    ]),
+                    const SizedBox(height: 30),
+                    bar(double.infinity, 18),
+                    const SizedBox(height: 10),
+                    bar(220, 18),
+                    const SizedBox(height: 26),
+                    for (var i = 0; i < 3; i++) ...[bar(i.isEven ? 240 : 190, 14), const SizedBox(height: 16)],
+                  ]),
+          ),
+        ),
+      ]),
+    );
+  }
 
   Widget _body() {
     final basic = _m('basic');
@@ -361,7 +461,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 style: const TextStyle(fontSize: 17, fontStyle: FontStyle.italic, color: Js.ink, height: 1.4)),
           ),
         _row(Icons.straighten, v(basic['height']) == null ? null : 'Height ${basic['height']}'),
-        _row(Icons.location_on_outlined,
+        _row(
+            Icons.location_on_outlined,
             [v(basic['city']), v(basic['state']), v(basic['country'])].whereType<String>().isEmpty
                 ? null
                 : 'Lives in ${[v(basic['city']), v(basic['state'])].whereType<String>().join(', ')}'),
@@ -407,7 +508,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
         _row(Icons.work_outline, v(career['occupation']),
             sub: [v(career['organisationName']), v(career['employed_in'])].whereType<String>().join(' | ')),
         _row(Icons.currency_rupee, v(career['income']) == null ? null : 'Earns ${career['income']} per annum'),
-        _row(Icons.flight_takeoff, v(career['interestedInSettlingAbroad']) == null ? null : 'Settling abroad: ${career['interestedInSettlingAbroad']}'),
+        _row(
+            Icons.flight_takeoff,
+            v(career['interestedInSettlingAbroad']) == null
+                ? null
+                : 'Settling abroad: ${career['interestedInSettlingAbroad']}'),
       ]),
       _section(k('Education'), 'Education', [
         if (v(edu['aboutEducation']) != null) _para(edu['aboutEducation']),
@@ -416,9 +521,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ]),
       _section(k('Family'), 'Family', [
         if (v(fam['aboutMyFamily']) != null) _para(fam['aboutMyFamily']),
-        _row(Icons.home_outlined, v(fam['familyBasedOutOf']) == null ? null : 'Based out of ${fam['familyBasedOutOf']}'),
-        _row(Icons.account_balance_wallet_outlined, v(fam['familyIncome']) == null ? null : 'Household income - ${fam['familyIncome']}'),
-        _row(Icons.groups_outlined, [v(fam['familyType']), v(fam['familyValues']), v(fam['familyStatus'])].whereType<String>().join(' · ')),
+        _row(
+            Icons.home_outlined, v(fam['familyBasedOutOf']) == null ? null : 'Based out of ${fam['familyBasedOutOf']}'),
+        _row(Icons.account_balance_wallet_outlined,
+            v(fam['familyIncome']) == null ? null : 'Household income - ${fam['familyIncome']}'),
+        _row(Icons.groups_outlined,
+            [v(fam['familyType']), v(fam['familyValues']), v(fam['familyStatus'])].whereType<String>().join(' · ')),
         _row(Icons.man_outlined, v(fam['fatherOccupation']) == null ? null : 'Father - ${fam['fatherOccupation']}'),
         _row(Icons.woman_outlined, v(fam['motherOccupation']) == null ? null : 'Mother - ${fam['motherOccupation']}'),
         _row(Icons.people_outline, siblings.isEmpty ? null : siblings),
@@ -428,27 +536,39 @@ class _ProfileScreenState extends State<ProfileScreen> {
       _section(k('Horoscope'), 'Horoscope', [
         _kundliCard(),
         _row(Icons.brightness_3_outlined, v(kundali['manglik'])),
-        _row(Icons.auto_awesome_outlined, [
-          if (v(kundali['rashi']) != null) 'Rashi - ${kundali['rashi']}',
-          if (v(kundali['nakshatra']) != null) 'Nakshatra - ${kundali['nakshatra']}',
-        ].join(', ')),
-        _row(Icons.schedule, [
-          if (v(critical['dob']) != null) 'Born ${critical['dob']}',
-          if (v(kundali['tob']) != null) 'at ${kundali['tob']}',
-          if (v(kundali['city']) != null) 'in ${kundali['city']}',
-        ].join(' ')),
+        _row(
+            Icons.auto_awesome_outlined,
+            [
+              if (v(kundali['rashi']) != null) 'Rashi - ${kundali['rashi']}',
+              if (v(kundali['nakshatra']) != null) 'Nakshatra - ${kundali['nakshatra']}',
+            ].join(', ')),
+        _row(
+            Icons.schedule,
+            [
+              if (v(critical['dob']) != null) 'Born ${critical['dob']}',
+              if (v(kundali['tob']) != null) 'at ${kundali['tob']}',
+              if (v(kundali['city']) != null) 'in ${kundali['city']}',
+            ].join(' ')),
       ]),
       _section(k('Lifestyle'), 'Lifestyle & Interests', [
-        _row(Icons.restaurant_outlined, [
-          if (v(life['dietaryHabits']) != null) '${life['dietaryHabits']}',
-          if (v(life['drinkingHabits']) != null) 'Drinks: ${life['drinkingHabits']}',
-          if (v(life['smokingHabits']) != null) 'Smokes: ${life['smokingHabits']}',
-        ].join(' · ')),
+        if (vibesFrom(life['vibes']).isNotEmpty) ...[
+          Wrap(spacing: 8, runSpacing: 10, children: [for (final vb in vibesFrom(life['vibes'])) VibeChip(vb)]),
+          const SizedBox(height: 16),
+        ],
+        _row(
+            Icons.restaurant_outlined,
+            [
+              if (v(life['dietaryHabits']) != null) '${life['dietaryHabits']}',
+              if (v(life['drinkingHabits']) != null) 'Drinks: ${life['drinkingHabits']}',
+              if (v(life['smokingHabits']) != null) 'Smokes: ${life['smokingHabits']}',
+            ].join(' · ')),
         _row(Icons.translate, v(life['languages']) == null ? null : 'Speaks ${life['languages']}'),
-        _row(Icons.house_outlined, [
-          if (life['ownAHouse'] == 'Yes') 'Owns a house',
-          if (life['ownACar'] == 'Yes') 'Owns a car',
-        ].join(' · ')),
+        _row(
+            Icons.house_outlined,
+            [
+              if (life['ownAHouse'] == 'Yes') 'Owns a house',
+              if (life['ownACar'] == 'Yes') 'Owns a car',
+            ].join(' · ')),
         const SizedBox(height: 4),
         Wrap(spacing: 8, runSpacing: 8, children: [
           for (final key in ['hobbies', 'interest', 'favMusic', 'books', 'sports', 'cuisine', 'dress'])
@@ -495,8 +615,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
       button = 'View Kundli Milan';
     } else if (k['missing'] == 'you') {
       title = 'Kundli Milan';
-      sub = 'Add your birth details to match kundlis';
-      button = 'Add Birth Details';
+      sub = 'Create your horoscope to see how well your kundlis match';
+      button = 'Create Horoscope';
     } else {
       title = 'Kundli Milan';
       sub = '${name.isEmpty ? 'They have' : '$name has'} not added birth details yet';
@@ -521,7 +641,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ? null
               : () async {
                   if (!available && k['missing'] == 'you') {
-                    await context.push('/edit-horoscope');
+                    await context.push('/edit-horoscope?for=kundli');
                     _loadKundli();
                   } else {
                     open();
@@ -599,22 +719,32 @@ class _ProfileScreenState extends State<ProfileScreen> {
         const SizedBox(height: 12),
         if (open) ...[
           if (phone.isNotEmpty)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.call, color: Js.green),
-              title: Text(phone, style: Js.h3),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => launchUrl(Uri.parse('tel:$phone')),
+            Material(
+              type: MaterialType.transparency,
+              child: ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.call, color: Js.green),
+                title: Text(phone, style: Js.h3),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => launchUrl(Uri.parse('tel:$phone')),
+              ),
             ),
           if (email.isNotEmpty)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.mail_outline, color: Js.purple),
-              title: Text(email, style: Js.h3),
-              onTap: () => launchUrl(Uri.parse('mailto:$email')),
+            Material(
+              type: MaterialType.transparency,
+              child: ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.mail_outline, color: Js.purple),
+                title: Text(email, style: Js.h3),
+                onTap: () => launchUrl(Uri.parse('mailto:$email')),
+              ),
             ),
-          if (misc['contactSharedWithMe'] == true)
-            const Text('Shared with you by the member', style: Js.small),
+          if (misc['phoneHidden'] == true)
+            const Padding(
+              padding: EdgeInsets.only(bottom: 6),
+              child: Text('This member has chosen not to show their phone number.', style: Js.small),
+            ),
+          if (misc['contactSharedWithMe'] == true) const Text('Shared with you by the member', style: Js.small),
         ] else ...[
           Text('${misc['displayName']}\'s phone number and email are hidden.', style: Js.body),
           const SizedBox(height: 12),
@@ -655,8 +785,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (!mounted) return;
     final b = member.plan?.benefit('contactViews');
     if (b == null || (b.remaining ?? 0) <= 0) {
-      await MemberActions.showUpgrade(
-          context, b == null ? 'Viewing contact details is part of a paid plan.' : 'You have used all your contact views.');
+      await MemberActions.showUpgrade(context,
+          b == null ? 'Viewing contact details is part of a paid plan.' : 'You have used all your contact views.');
       return;
     }
     final yes = await MemberActions.confirmSpend(context,
@@ -706,7 +836,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
               left: 8,
               child: Container(
                 decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 3)),
-                child: MemberAvatar(url: photos.isEmpty ? null : photos.first.replaceAll('w=960', 'w=160'), size: 66, name: '${misc['displayName']}'),
+                child: MemberAvatar(
+                    url: photos.isEmpty ? null : photos.first.replaceAll('w=960', 'w=160'),
+                    size: 66,
+                    name: '${misc['displayName']}'),
               ),
             ),
             Positioned(
@@ -722,7 +855,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
         Text(fallback ? 'How you match' : 'Who is $she looking for...', style: Js.h2.copyWith(fontSize: 21)),
         const SizedBox(height: 4),
         if (list.isNotEmpty)
-          Text(fallback ? 'You match $matched/${list.length} points' : 'You meet $matched/${list.length} of $her preferences',
+          Text(
+              fallback
+                  ? 'You match $matched/${list.length} points'
+                  : 'You meet $matched/${list.length} of $her preferences',
               style: Js.body),
         const SizedBox(height: 14),
         if (!fallback)
@@ -738,7 +874,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
             child: Row(children: [
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('${r['label']}', style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600, color: Js.ink)),
+                  Text('${r['label']}',
+                      style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600, color: Js.ink)),
                   const SizedBox(height: 2),
                   Text('${r['value'] ?? ''}', style: Js.body.copyWith(fontSize: 14.5, color: Js.muted)),
                 ]),
@@ -747,7 +884,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   color: r['isMatched'] == true ? Js.green : Js.muted, size: 24),
             ]),
           ),
-        if (list.isEmpty) const Padding(padding: EdgeInsets.all(12), child: Text('No preferences shared yet', style: Js.small)),
+        if (list.isEmpty)
+          const Padding(padding: EdgeInsets.all(12), child: Text('No preferences shared yet', style: Js.small)),
       ]),
     );
   }
@@ -776,7 +914,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
         b(Icons.close, 'Decline', () => _act(() => MemberActions.answer(context, c, accept: false))),
         b(Icons.check, 'Accept', () => _act(() => MemberActions.answer(context, c, accept: true)), color: Js.green),
         b(c.isShortlisted ? Icons.star : Icons.star_border, 'Shortlist',
-            () => _act(() => MemberActions.toggleShortlist(context, c)), iconColor: c.isShortlisted ? Js.gold : Colors.white),
+            () => _act(() => MemberActions.toggleShortlist(context, c)),
+            iconColor: c.isShortlisted ? Js.gold : Colors.white),
         b(Icons.chat_bubble_outline, 'Chat', () => MemberActions.chat(context, widget.id, c.displayName)),
       ];
     } else {
@@ -785,13 +924,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
         if (c.isConnected)
           b(Icons.how_to_reg, 'Connected', null, color: Js.green)
         else if (sent)
-          b(Icons.done, c.isSuperSent ? 'Super Sent' : 'Sent', () => _act(() => MemberActions.cancelInterest(context, c)))
+          b(Icons.done, c.isSuperSent ? 'Super Sent' : 'Sent',
+              () => _act(() => MemberActions.cancelInterest(context, c)))
         else
-          b(Icons.forward_to_inbox_outlined, 'Interest', () => _act(() => MemberActions.sendInterest(context, c)), color: Js.red),
+          b(Icons.forward_to_inbox_outlined, 'Interest', () => _act(() => MemberActions.sendInterest(context, c)),
+              color: Js.red),
         if (!c.isConnected && !sent)
-          b(Icons.volunteer_activism_outlined, 'Super Interest', () => _act(() => MemberActions.sendSuperInterest(context, c))),
+          b(Icons.volunteer_activism_outlined, 'Super Interest',
+              () => _act(() => MemberActions.sendSuperInterest(context, c))),
         b(c.isShortlisted ? Icons.star : Icons.star_border, 'Shortlist',
-            () => _act(() => MemberActions.toggleShortlist(context, c)), iconColor: c.isShortlisted ? Js.gold : Colors.white),
+            () => _act(() => MemberActions.toggleShortlist(context, c)),
+            iconColor: c.isShortlisted ? Js.gold : Colors.white),
         b(Icons.chat_bubble_outline, 'Chat', () => MemberActions.chat(context, widget.id, c.displayName),
             color: c.isConnected ? Js.green : null),
       ];
@@ -820,7 +963,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
       builder: (sheet) => SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           const SizedBox(height: 10),
-          item(Icons.visibility_off_outlined, 'Ignore Profile', 'Do not show this profile in your matches again', () async {
+          item(Icons.visibility_off_outlined, 'Ignore Profile', 'Do not show this profile in your matches again',
+              () async {
             Navigator.pop(sheet);
             if (await MemberActions.ignore(context, _card) && mounted) context.pop();
           }),
@@ -868,9 +1012,9 @@ class _TabsHeader extends SliverPersistentHeaderDelegate {
   _TabsHeader(this.state);
 
   @override
-  double get minExtent => 54;
+  double get minExtent => 48;
   @override
-  double get maxExtent => 54;
+  double get maxExtent => 48;
 
   @override
   Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
@@ -895,7 +1039,7 @@ class _TabsHeader extends SliverPersistentHeaderDelegate {
                 ),
                 child: Text(state._sections[i].title,
                     style: TextStyle(
-                        fontSize: 16,
+                        fontSize: 15,
                         color: i == state._activeTab ? Js.ink : Js.muted,
                         fontWeight: i == state._activeTab ? FontWeight.w600 : FontWeight.w400)),
               ),

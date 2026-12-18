@@ -28,8 +28,8 @@ class MemberApi {
     String q = '',
     Map<String, dynamic> filters = const {},
   }) async {
-    final json = await _api.post<Map<String, dynamic>>('dashboard/matchFilters',
-        body: {'list': list, 'q': q, 'filters': filters});
+    final json = await _api
+        .post<Map<String, dynamic>>('dashboard/matchFilters', body: {'list': list, 'q': q, 'filters': filters});
     return FilterFacets.fromJson(json);
   }
 
@@ -52,27 +52,25 @@ class MemberApi {
   // ---------- Actions on a member ----------
 
   /// Returns how many super interests are left when [superInterest] is set.
-  Future<Map<String, dynamic>> sendInterest(String id, {bool superInterest = false}) async =>
-      await _api.post<Map<String, dynamic>>('interest/sendInterest',
-          body: {'targetId': id, if (superInterest) 'super': true});
+  Future<Map<String, dynamic>> sendInterest(String id, {bool superInterest = false}) async => await _api
+      .post<Map<String, dynamic>>('interest/sendInterest', body: {'targetId': id, if (superInterest) 'super': true});
 
-  Future<void> cancelInterest(String id) =>
-      _api.post('interest/unsendInterest', body: {'receiver_id': id});
+  /// Reminds [id] about your waiting interest: {message, remindersLeft, nextReminderAt, reminderCount}.
+  Future<Map<String, dynamic>> remind(String id) async =>
+      await _api.post<Map<String, dynamic>>('interest/remind', body: {'targetId': id});
+
+  Future<void> cancelInterest(String id) => _api.post('interest/unsendInterest', body: {'receiver_id': id});
 
   Future<void> answerInterest(String id, {required bool accept}) =>
       _api.post('interest/updateInterest', body: {'_id': id, 'status': accept ? 'accept' : 'reject'});
 
-  Future<void> shortlist(String id, bool on) =>
-      _api.get('dashboard/${on ? 'shortlist' : 'unshortlist'}/$id');
+  Future<void> shortlist(String id, bool on) => _api.get('dashboard/${on ? 'shortlist' : 'unshortlist'}/$id');
 
-  Future<void> ignore(String id, bool on) =>
-      _api.get('dashboard/${on ? 'ignoreProfile' : 'unIgnoreProfile'}/$id');
+  Future<void> ignore(String id, bool on) => _api.get('dashboard/${on ? 'ignoreProfile' : 'unIgnoreProfile'}/$id');
 
-  Future<void> block(String id, bool on) =>
-      _api.get('dashboard/${on ? 'blockProfile' : 'unblockProfile'}/$id');
+  Future<void> block(String id, bool on) => _api.get('dashboard/${on ? 'blockProfile' : 'unblockProfile'}/$id');
 
-  Future<void> requestPhoto(String id) =>
-      _api.post('dashboard/requestPhoto', body: {'targetId': id});
+  Future<void> requestPhoto(String id) => _api.post('dashboard/requestPhoto', body: {'targetId': id});
 
   Future<Map<String, dynamic>> unlockContact(String id) async =>
       await _api.get<Map<String, dynamic>>('dashboard/unlockProfile/$id');
@@ -81,8 +79,7 @@ class MemberApi {
       _api.post('dashboard/shareContact', body: {'targetId': id, 'share': share});
 
   Future<Map<String, dynamic>> profileDetail(String id, {bool preview = false}) async {
-    final json = await _api.get<Map<String, dynamic>>(
-        'dashboard/getDetailView1/$id${preview ? '?preview=1' : ''}');
+    final json = await _api.get<Map<String, dynamic>>('dashboard/getDetailView1/$id${preview ? '?preview=1' : ''}');
     return (json['data'] as Map?)?.cast<String, dynamic>() ?? const {};
   }
 
@@ -100,8 +97,10 @@ class MemberApi {
   }
 
   /// The Ashtakoot (36 gunas) match between you and [id].
-  Future<Map<String, dynamic>> kundliMatch(String id) async {
-    final json = await _api.get<Map<String, dynamic>>('astro/match/$id');
+  /// The score is free; [full] opens the koota-by-koota report, which uses one Kundli Milan
+  /// (once per member). With none left the server answers 403 with upgradeRequired.
+  Future<Map<String, dynamic>> kundliMatch(String id, {bool full = false}) async {
+    final json = await _api.get<Map<String, dynamic>>('astro/match/$id${full ? '?full=1' : ''}');
     return (json['data'] as Map?)?.cast<String, dynamic>() ?? const {};
   }
 
@@ -132,7 +131,10 @@ class MemberApi {
   Future<List<Map<String, dynamic>>> plans() async {
     final json = await _api.get<dynamic>('dashboard/getMembershipList');
     final list = json is List ? json : (json is Map ? json['data'] ?? const [] : const []);
-    return [for (final p in list as List) if (p is Map) p.cast<String, dynamic>()];
+    return [
+      for (final p in list as List)
+        if (p is Map) p.cast<String, dynamic>()
+    ];
   }
 
   Future<Map<String, dynamic>> buyPlan(String id) async =>
@@ -143,6 +145,22 @@ class MemberApi {
 
   Future<Map<String, dynamic>> startSpotlight() async =>
       await _api.post<Map<String, dynamic>>('dashboard/spotlight', body: {});
+
+  /// Spotlight packs for sale, how many spotlights are left and until when one is running.
+  Future<Map<String, dynamic>> spotlightInfo() async => await _api.get<Map<String, dynamic>>('dashboard/spotlight');
+
+  /// Mini packs on sale and what you have left: {packs: [...], balances: {spotlights, kundliMatches, superInterests}}.
+  Future<Map<String, dynamic>> addonPacks() async => await _api.get<Map<String, dynamic>>('dashboard/addonPacks');
+
+  /// Creates the Razorpay order for an add-on pack: {orderId, amount (paise), currency, keyId, pack}.
+  Future<Map<String, dynamic>> orderAddon(String packId) async =>
+      await _api.post<Map<String, dynamic>>('dashboard/addonPacks/$packId/order', body: {});
+
+  /// Checks the payment and adds the pack: {message, already, spotlightsLeft}.
+  Future<Map<String, dynamic>> verifyAddon(
+          {required String orderId, required String paymentId, required String signature}) async =>
+      await _api.post<Map<String, dynamic>>('dashboard/addonPacks/verify',
+          body: {'orderId': orderId, 'paymentId': paymentId, 'signature': signature});
 
   // ---------- Chat ----------
 
@@ -187,8 +205,7 @@ class ActivityCounts {
   int fresh(String key) => unseen[key] ?? 0;
 
   /// The number on the bell, as on the website
-  int get bell =>
-      fresh('interestReceived') + fresh('accepted') + fresh('contactSharedWithMe');
+  int get bell => fresh('interestReceived') + fresh('accepted') + fresh('contactSharedWithMe');
 }
 
 class PlanBenefit {
@@ -252,8 +269,8 @@ class ChatSummary {
   final bool isLastMessageFromMe;
   final DateTime? lastMessageTime;
   final String? photoId;
-  ChatSummary(this.userId, this.userName, this.lastMessage, this.unreadCount,
-      this.isLastMessageFromMe, this.lastMessageTime, this.photoId);
+  ChatSummary(this.userId, this.userName, this.lastMessage, this.unreadCount, this.isLastMessageFromMe,
+      this.lastMessageTime, this.photoId);
 
   factory ChatSummary.fromJson(Map<String, dynamic> j) => ChatSummary(
         '${j['userId']}',
@@ -288,8 +305,8 @@ class FilterOption {
   final String? group;
   FilterOption(this.value, this.label, this.count, this.group);
 
-  factory FilterOption.fromJson(Map<String, dynamic> j) => FilterOption(
-      '${j['value']}', '${j['label']}', (j['count'] as num?)?.toInt(), j['group']?.toString());
+  factory FilterOption.fromJson(Map<String, dynamic> j) =>
+      FilterOption('${j['value']}', '${j['label']}', (j['count'] as num?)?.toInt(), j['group']?.toString());
 }
 
 class FilterRangeField {

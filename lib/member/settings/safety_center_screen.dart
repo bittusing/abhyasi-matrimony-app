@@ -12,16 +12,19 @@ class SafetyCenterScreen extends StatelessWidget {
           color: Colors.white,
           elevation: 2,
           shadowColor: Colors.black12,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(10),
           child: InkWell(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(10),
             onTap: onTap,
             child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                Icon(icon, color: color, size: 34),
-                Text(label, style: Js.h3),
-              ]),
+              padding: const EdgeInsets.fromLTRB(14, 14, 12, 14),
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Icon(icon, color: color, size: 30),
+                    Text(label, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: Js.ink)),
+                  ]),
             ),
           ),
         );
@@ -33,7 +36,7 @@ class SafetyCenterScreen extends StatelessWidget {
         const SizedBox(height: 6),
         const Text(
             'We are committed to protecting you in your search for a life partner. Explore how we help you stay safe!',
-            style: Js.body),
+            style: TextStyle(fontSize: 14.5, color: Js.text, height: 1.35)),
         const SizedBox(height: 22),
         GridView.count(
           crossAxisCount: 2,
@@ -41,12 +44,12 @@ class SafetyCenterScreen extends StatelessWidget {
           physics: const NeverScrollableScrollPhysics(),
           mainAxisSpacing: 14,
           crossAxisSpacing: 14,
-          childAspectRatio: 1.45,
+          childAspectRatio: 1.9,
           children: [
-            tile(Icons.lightbulb_outline, Js.gold, 'Online/ Personal Tips', () => _tips(context)),
-            tile(Icons.shield_outlined, const Color(0xFF2BA6A0), 'Privacy Settings', () => context.push('/privacy-settings')),
-            tile(Icons.block, Js.orange, 'Report/Block Profile', () => _reportHelp(context)),
-            tile(Icons.favorite_border, Js.red, 'Mental Wellbeing', () => _wellbeing(context)),
+            tile(Icons.lightbulb, Js.gold, 'Online/ Personal Tips', () => _tips(context)),
+            tile(Icons.shield, const Color(0xFF2BA6A0), 'Privacy Settings', () => context.push('/privacy-settings')),
+            tile(Icons.do_not_disturb_on, Js.orange, 'Report/Block Profile', () => _reportHelp(context)),
+            tile(Icons.favorite, Js.red, 'Mental Wellbeing', () => _wellbeing(context)),
           ],
         ),
         const SizedBox(height: 28),
@@ -55,24 +58,26 @@ class SafetyCenterScreen extends StatelessWidget {
         ListTile(
           contentPadding: EdgeInsets.zero,
           leading: Container(
-            width: 44,
-            height: 44,
+            width: 40,
+            height: 40,
             decoration: const BoxDecoration(color: Js.greyBg, shape: BoxShape.circle),
             child: const Icon(Icons.support_agent, color: Js.text),
           ),
-          title: const Text('Help & Support', style: Js.h3),
+          title: const Text('Help & Support',
+              style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w500, color: Js.ink)),
           subtitle: const Text('Contact our team if someone makes you uncomfortable', style: Js.small),
           onTap: () => context.push('/help'),
         ),
         ListTile(
           contentPadding: EdgeInsets.zero,
           leading: Container(
-            width: 44,
-            height: 44,
+            width: 40,
+            height: 40,
             decoration: const BoxDecoration(color: Js.greyBg, shape: BoxShape.circle),
             child: const Icon(Icons.local_police_outlined, color: Js.text),
           ),
-          title: const Text('Other resources', style: Js.h3),
+          title: const Text('Other resources',
+              style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w500, color: Js.ink)),
           subtitle: const Text('Cyber crime helpline 1930 and cybercrime.gov.in', style: Js.small),
         ),
       ]),
@@ -94,7 +99,8 @@ class SafetyCenterScreen extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.only(bottom: 10),
                   child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    const Padding(padding: EdgeInsets.only(top: 3), child: Icon(Icons.check_circle, size: 18, color: Js.green)),
+                    const Padding(
+                        padding: EdgeInsets.only(top: 3), child: Icon(Icons.check_circle, size: 18, color: Js.green)),
                     const SizedBox(width: 10),
                     Expanded(child: Text(p, style: Js.body)),
                   ]),

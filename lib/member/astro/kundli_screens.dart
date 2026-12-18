@@ -61,7 +61,14 @@ class _KundliMilanScreenState extends State<KundliMilanScreen> {
   Future<void> _load() async {
     setState(() => _error = null);
     try {
-      final d = await MemberApi.instance.kundliMatch(widget.id);
+      Map<String, dynamic> d;
+      try {
+        d = await MemberApi.instance.kundliMatch(widget.id, full: true);
+      } on ApiException catch (e) {
+        final x = e.details;
+        if (e.statusCode != 403 || x is! Map || x['upgradeRequired'] != true) rethrow;
+        d = await MemberApi.instance.kundliMatch(widget.id); // score only, report locked
+      }
       if (mounted) setState(() => _d = d);
     } catch (e) {
       if (mounted) setState(() => _error = _errText(e));
@@ -74,8 +81,7 @@ class _KundliMilanScreenState extends State<KundliMilanScreen> {
       await MemberApi.instance.requestHoroscope(widget.id);
       if (!mounted) return;
       setState(() => _requested = true);
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Request sent. We will let them know.')));
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Request sent. We will let them know.')));
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_errText(e))));
     } finally {
@@ -127,8 +133,8 @@ class _KundliMilanScreenState extends State<KundliMilanScreen> {
           ),
           const SizedBox(height: 22),
           if (mine)
-            JsButton('Add Birth Details', onPressed: () async {
-              await context.push('/edit-horoscope');
+            JsButton('Create Horoscope', onPressed: () async {
+              await context.push('/edit-horoscope?for=kundli');
               if (mounted) _load();
             })
           else
@@ -139,6 +145,33 @@ class _KundliMilanScreenState extends State<KundliMilanScreen> {
     ]);
   }
 
+  /// The koota-by-koota report is opened with a Kundli Milan from the plan or a pack.
+  Widget _locked() => Container(
+        padding: const EdgeInsets.fromLTRB(18, 20, 18, 18),
+        decoration: Js.card(radius: 18),
+        child: Column(children: [
+          Container(
+            width: 52,
+            height: 52,
+            decoration: const BoxDecoration(color: Js.orangeSoft, shape: BoxShape.circle),
+            child: const Icon(Icons.lock_outline, color: Js.orange, size: 26),
+          ),
+          const SizedBox(height: 12),
+          const Text('See the full Kundli Milan', style: Js.h2, textAlign: TextAlign.center),
+          const SizedBox(height: 6),
+          const Text('All 8 kootas, Manglik, Bhakoot and Nadi dosh. You have no Kundli Milan left.',
+              style: Js.body, textAlign: TextAlign.center),
+          const SizedBox(height: 16),
+          JsButton('Buy Kundli Milan pack', onPressed: () async {
+            final bought = await context.push<bool>('/packs?type=kundli');
+            if (bought == true && mounted) {
+              setState(() => _d = null);
+              _load();
+            }
+          }),
+        ]),
+      );
+
   Widget _report(Map<String, dynamic> d) {
     final score = (d['score'] as num?)?.toDouble() ?? 0;
     final verdict = (d['verdict'] as Map?)?.cast<String, dynamic>() ?? const {};
@@ -146,7 +179,10 @@ class _KundliMilanScreenState extends State<KundliMilanScreen> {
     final color = _levelColor(level);
     final you = (d['you'] as Map?)?.cast<String, dynamic>() ?? const {};
     final them = (d['them'] as Map?)?.cast<String, dynamic>() ?? const {};
-    final koota = [for (final k in (d['koota'] as List?) ?? const []) if (k is Map) k.cast<String, dynamic>()];
+    final koota = [
+      for (final k in (d['koota'] as List?) ?? const [])
+        if (k is Map) k.cast<String, dynamic>()
+    ];
     final doshas = (d['doshas'] as Map?)?.cast<String, dynamic>() ?? const {};
     final first = widget.name.split(' ').first;
     final name = widget.name.isEmpty ? 'Them' : (first.length < 3 ? widget.name : first);
@@ -185,31 +221,35 @@ class _KundliMilanScreenState extends State<KundliMilanScreen> {
         ]),
       ),
       const SizedBox(height: 12),
-      Container(
-        padding: const EdgeInsets.fromLTRB(16, 18, 16, 8),
-        decoration: Js.card(radius: 18),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Ashtakoot Guna Milan', style: Js.h2),
-          const SizedBox(height: 4),
-          Text('8 kootas, $boyLabel (boy) and $girlLabel (girl)', style: Js.small),
-          const SizedBox(height: 10),
-          for (final k in koota) _kootaRow(k),
-        ]),
-      ),
-      const SizedBox(height: 12),
-      Container(
-        padding: const EdgeInsets.fromLTRB(16, 18, 16, 10),
-        decoration: Js.card(radius: 18),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Dosha Check', style: Js.h2),
-          const SizedBox(height: 8),
-          _manglikRow((doshas['manglik'] as Map?)?.cast<String, dynamic>() ?? const {}, boyLabel, girlLabel),
-          _doshaRow('Bhakoot Dosh', 'Moon signs in 2/12, 5/9 or 6/8 from each other',
-              (doshas['bhakoot'] as Map?)?.cast<String, dynamic>() ?? const {}),
-          _doshaRow('Nadi Dosh', 'Both have the same Nadi',
-              (doshas['nadi'] as Map?)?.cast<String, dynamic>() ?? const {}),
-        ]),
-      ),
+      if (d['locked'] == true)
+        _locked()
+      else ...[
+        Container(
+          padding: const EdgeInsets.fromLTRB(16, 18, 16, 8),
+          decoration: Js.card(radius: 18),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('Ashtakoot Guna Milan', style: Js.h2),
+            const SizedBox(height: 4),
+            Text('8 kootas, $boyLabel (boy) and $girlLabel (girl)', style: Js.small),
+            const SizedBox(height: 10),
+            for (final k in koota) _kootaRow(k),
+          ]),
+        ),
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.fromLTRB(16, 18, 16, 10),
+          decoration: Js.card(radius: 18),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('Dosha Check', style: Js.h2),
+            const SizedBox(height: 8),
+            _manglikRow((doshas['manglik'] as Map?)?.cast<String, dynamic>() ?? const {}, boyLabel, girlLabel),
+            _doshaRow('Bhakoot Dosh', 'Moon signs in 2/12, 5/9 or 6/8 from each other',
+                (doshas['bhakoot'] as Map?)?.cast<String, dynamic>() ?? const {}),
+            _doshaRow(
+                'Nadi Dosh', 'Both have the same Nadi', (doshas['nadi'] as Map?)?.cast<String, dynamic>() ?? const {}),
+          ]),
+        ),
+      ],
       const SizedBox(height: 14),
       const Padding(
         padding: EdgeInsets.symmetric(horizontal: 8),
@@ -239,22 +279,24 @@ class _KundliMilanScreenState extends State<KundliMilanScreen> {
     final max = (k['max'] as num?)?.toDouble() ?? 1;
     final got = (k['obtained'] as num?)?.toDouble() ?? 0;
     final f = max == 0 ? 0.0 : got / max;
-    final c = f >= 0.75 ? Js.green : f >= 0.4 ? Js.orange : Js.red;
+    final c = f >= 0.75
+        ? Js.green
+        : f >= 0.4
+            ? Js.orange
+            : Js.red;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 10),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Expanded(child: Text('${k['name']}', style: Js.h3)),
-          Text('${_num(got)}/${_num(max)}',
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: c)),
+          Text('${_num(got)}/${_num(max)}', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: c)),
         ]),
         const SizedBox(height: 2),
         Text('${k['about'] ?? ''}', style: const TextStyle(fontSize: 13, color: Js.muted)),
         const SizedBox(height: 7),
         ClipRRect(
           borderRadius: BorderRadius.circular(4),
-          child: LinearProgressIndicator(
-              value: f, minHeight: 6, color: c, backgroundColor: Js.greyBg),
+          child: LinearProgressIndicator(value: f, minHeight: 6, color: c, backgroundColor: Js.greyBg),
         ),
         const SizedBox(height: 6),
         Text('Boy: ${k['boy'] ?? '-'}   ·   Girl: ${k['girl'] ?? '-'}',
@@ -265,8 +307,7 @@ class _KundliMilanScreenState extends State<KundliMilanScreen> {
 
   Widget _status(String text, Color color) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-        decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
+        decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
         child: Text(text, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: color)),
       );
 
@@ -294,7 +335,11 @@ class _KundliMilanScreenState extends State<KundliMilanScreen> {
   }
 
   Widget _manglikRow(Map<String, dynamic> m, String boyLabel, String girlLabel) {
-    String side(dynamic v) => v == true ? 'Manglik' : v == false ? 'Non-Manglik' : 'Not known';
+    String side(dynamic v) => v == true
+        ? 'Manglik'
+        : v == false
+            ? 'Non-Manglik'
+            : 'Not known';
     final Widget status;
     if (m['known'] != true) {
       status = _status('Not Known', Js.muted);
@@ -396,7 +441,7 @@ class _AstroServicesScreenState extends State<AstroServicesScreen> {
   }
 
   Future<void> _edit() async {
-    await context.push('/edit-horoscope');
+    await context.push('/edit-horoscope?for=kundli');
     if (mounted) _load();
   }
 
@@ -427,9 +472,7 @@ class _AstroServicesScreenState extends State<AstroServicesScreen> {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(18),
           gradient: const LinearGradient(
-              colors: [Color(0xFFF2EFFB), Color(0xFFFDECEE)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight),
+              colors: [Color(0xFFF2EFFB), Color(0xFFFDECEE)], begin: Alignment.topLeft, end: Alignment.bottomRight),
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const Row(children: [
@@ -450,10 +493,8 @@ class _AstroServicesScreenState extends State<AstroServicesScreen> {
             child: FilledButton(
               onPressed: () => context.push('/kundli-matches'),
               style: FilledButton.styleFrom(
-                  backgroundColor: Js.red,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24))),
-              child: const Text('View Kundli Matches',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                  backgroundColor: Js.red, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24))),
+              child: const Text('View Kundli Matches', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
             ),
           ),
         ]),
@@ -479,7 +520,7 @@ class _AstroServicesScreenState extends State<AstroServicesScreen> {
               style: const TextStyle(fontSize: 13.5, color: Js.muted)),
         ],
         const SizedBox(height: 18),
-        JsButton('Add Birth Details', onPressed: _edit),
+        JsButton('Create Horoscope', onPressed: _edit),
       ]),
     );
   }
@@ -608,8 +649,7 @@ class _AstroServicesScreenState extends State<AstroServicesScreen> {
         for (var i = 0; i < cells.length; i++)
           Expanded(
             flex: flex[i],
-            child: Text(cells[i],
-                style: style, textAlign: i == cells.length - 1 ? TextAlign.end : TextAlign.start),
+            child: Text(cells[i], style: style, textAlign: i == cells.length - 1 ? TextAlign.end : TextAlign.start),
           ),
       ]),
     );
@@ -625,12 +665,32 @@ class NorthChartPainter extends CustomPainter {
 
   // Centre of each house (1..12) and where its sign number goes, in 0..1 units.
   static const _centre = [
-    Offset(.5, .25), Offset(.25, .09), Offset(.09, .25), Offset(.25, .5), Offset(.09, .75), Offset(.25, .91),
-    Offset(.5, .75), Offset(.75, .91), Offset(.91, .75), Offset(.75, .5), Offset(.91, .25), Offset(.75, .09),
+    Offset(.5, .25),
+    Offset(.25, .09),
+    Offset(.09, .25),
+    Offset(.25, .5),
+    Offset(.09, .75),
+    Offset(.25, .91),
+    Offset(.5, .75),
+    Offset(.75, .91),
+    Offset(.91, .75),
+    Offset(.75, .5),
+    Offset(.91, .25),
+    Offset(.75, .09),
   ];
   static const _signAt = [
-    Offset(.5, .44), Offset(.25, .2), Offset(.2, .25), Offset(.44, .5), Offset(.2, .75), Offset(.25, .8),
-    Offset(.5, .56), Offset(.75, .8), Offset(.8, .75), Offset(.56, .5), Offset(.8, .25), Offset(.75, .2),
+    Offset(.5, .44),
+    Offset(.25, .2),
+    Offset(.2, .25),
+    Offset(.44, .5),
+    Offset(.2, .75),
+    Offset(.25, .8),
+    Offset(.5, .56),
+    Offset(.75, .8),
+    Offset(.8, .75),
+    Offset(.56, .5),
+    Offset(.8, .25),
+    Offset(.75, .2),
   ];
 
   @override
@@ -717,6 +777,7 @@ class _KundliMatchesScreenState extends State<KundliMatchesScreen> {
   bool _hasMore = true;
   bool _loading = false;
   bool _needDetails = false;
+  int? _kundliLeft;
   String? _error;
 
   @override
@@ -725,12 +786,21 @@ class _KundliMatchesScreenState extends State<KundliMatchesScreen> {
     _reload();
   }
 
+  Future<void> _loadLeft() async {
+    try {
+      final r = await MemberApi.instance.addonPacks();
+      final left = (((r['balances'] as Map?) ?? const {})['kundliMatches'] as num?)?.toInt();
+      if (mounted) setState(() => _kundliLeft = left);
+    } catch (_) {}
+  }
+
   Future<void> _reload() async {
     _items.clear();
     _page = 1;
     _hasMore = true;
     _error = null;
     _needDetails = false;
+    _loadLeft();
     try {
       final k = await MemberApi.instance.kundli();
       _needDetails = k['available'] != true && k['declared'] == null;
@@ -771,26 +841,55 @@ class _KundliMatchesScreenState extends State<KundliMatchesScreen> {
             return false;
           },
           child: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 24), children: [
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(color: Js.lavender, borderRadius: BorderRadius.circular(14)),
-              child: Row(children: [
-                const Icon(Icons.auto_awesome, color: Js.purple),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    _needDetails
-                        ? 'Add your birth details to see members whose kundli matches yours.'
-                        : 'Members from your matches with 18 or more of 36 gunas, best first.',
-                    style: const TextStyle(fontSize: 14, color: Js.ink, height: 1.35),
+            if (_kundliLeft == 0 && !_needDetails) ...[
+              const Text('Unlock these matches with Kundli Milan!',
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: Js.ink)),
+              const SizedBox(height: 6),
+              const Text(
+                  'Get detailed Kundli matching reports with Guna match score, Manglik & Bhakoot dosh analysis and more.',
+                  style: TextStyle(fontSize: 13.5, color: Js.text, height: 1.35)),
+              const SizedBox(height: 12),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: SizedBox(
+                  height: 36,
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: Js.red,
+                      padding: const EdgeInsets.symmetric(horizontal: 18),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                    ),
+                    onPressed: () async {
+                      final bought = await context.push<bool>('/packs?type=kundli');
+                      if (bought == true) _loadLeft();
+                    },
+                    child:
+                        const Text('Get Kundli Milan', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600)),
                   ),
                 ),
-              ]),
-            ),
+              ),
+              const SizedBox(height: 16),
+            ] else
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(color: Js.lavender, borderRadius: BorderRadius.circular(14)),
+                child: Row(children: [
+                  const Icon(Icons.auto_awesome, color: Js.purple),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      _needDetails
+                          ? 'Add your birth details to see members whose kundli matches yours.'
+                          : 'Members from your matches with 18 or more of 36 gunas, best first.',
+                      style: const TextStyle(fontSize: 14, color: Js.ink, height: 1.35),
+                    ),
+                  ),
+                ]),
+              ),
             if (_needDetails) ...[
               const SizedBox(height: 16),
-              JsButton('Add Birth Details', onPressed: () async {
-                await context.push('/edit-horoscope');
+              JsButton('Create Horoscope', onPressed: () async {
+                await context.push('/edit-horoscope?for=kundli');
                 if (mounted) _reload();
               }),
             ],

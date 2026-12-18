@@ -55,10 +55,11 @@ class _SearchByIdScreenState extends State<SearchByIdScreen> {
       body: Padding(
         padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text("Let's find the one for you…", style: Js.h1),
-          const SizedBox(height: 8),
-          const Text('Search if you know profile id', style: Js.body),
-          const SizedBox(height: 30),
+          const Text("Let's find the one for you…",
+              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: Js.ink)),
+          const SizedBox(height: 10),
+          const Text('Search if you know profile id', style: TextStyle(fontSize: 13.5, color: Js.text)),
+          const SizedBox(height: 18),
           TextField(
             controller: _input,
             autofocus: true,
@@ -72,8 +73,23 @@ class _SearchByIdScreenState extends State<SearchByIdScreen> {
               focusedBorder: const UnderlineInputBorder(borderSide: BorderSide(color: Js.red, width: 2)),
             ),
           ),
-          const SizedBox(height: 30),
-          JsButton('SEARCH', busy: _busy, onPressed: _search),
+          const SizedBox(height: 36),
+          SizedBox(
+            width: double.infinity,
+            height: 46,
+            child: FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: Js.red,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(3)),
+              ),
+              onPressed: _busy ? null : _search,
+              child: _busy
+                  ? const SizedBox(
+                      width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                  : const Text('SEARCH',
+                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, letterSpacing: 0.3)),
+            ),
+          ),
         ]),
       ),
     );

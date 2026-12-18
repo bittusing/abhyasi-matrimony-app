@@ -121,7 +121,9 @@ class _ActivityTabState extends State<ActivityTab> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 14, 8, 4),
                 child: Row(children: [
-                  const Expanded(child: Text('Interests', style: Js.h2)),
+                  const Expanded(
+                      child: Text('Interests',
+                          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Js.ink))),
                   TextButton(
                     onPressed: () => _open('Interests', ['received', 'accepted', 'sent'], initial: _chip),
                     child: const Text('View All', style: Js.link),
@@ -145,6 +147,12 @@ class _ActivityTabState extends State<ActivityTab> {
               const SizedBox(height: 10),
               _carousel(),
               const SizedBox(height: 10),
+              if (counts.total('filteredInterests') > 0)
+                _row(
+                  title: 'Filtered Interests (${counts.total('filteredInterests')})',
+                  text: "Interests from members who don't fit your criteria",
+                  onTap: () => _open('Filtered Interests', ['filtered']),
+                ),
               _row(
                 title: 'Declined/Cancelled Interests ($declined)',
                 text: 'These include declined by you/by others',
@@ -178,7 +186,8 @@ class _ActivityTabState extends State<ActivityTab> {
         height: 260,
         child: _loader.loading
             ? const Center(child: CircularProgressIndicator(color: Js.red))
-            : InboxEmpty(title: _loader.error == null ? l.emptyTitle : 'Could not load', text: _loader.error ?? l.emptyText),
+            : InboxEmpty(
+                title: _loader.error == null ? l.emptyTitle : 'Could not load', text: _loader.error ?? l.emptyText),
       );
     }
     return SizedBox(
@@ -204,6 +213,7 @@ class _ActivityTabState extends State<ActivityTab> {
                 onTap: () => openProfile(context, [for (final x in _loader.items) x.id], i),
                 actions: CardActions(
                   m: m,
+                  sentList: l == Inboxes.sent,
                   onGone: () => setState(() => _loader.items.removeAt(i)),
                 ),
               ),
@@ -222,7 +232,7 @@ class _ActivityTabState extends State<ActivityTab> {
           child: Row(children: [
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(title, style: Js.h3.copyWith(fontSize: 16.5)),
+                Text(title, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w500, color: Js.ink)),
                 const SizedBox(height: 3),
                 Text(text, style: Js.small),
               ]),
@@ -254,27 +264,28 @@ class _StatCard extends StatelessWidget {
       color: Colors.white,
       elevation: 2,
       shadowColor: Colors.black26,
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(8),
       child: InkWell(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(8),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+          padding: const EdgeInsets.fromLTRB(12, 12, 10, 12),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
                 decoration: BoxDecoration(color: soft, borderRadius: BorderRadius.circular(16)),
                 child: Text(value == null ? '–' : '$value',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: color)),
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: color)),
               ),
               if (locked) ...[
                 const Spacer(),
                 const Icon(Icons.lock_outline, size: 18, color: Js.muted),
               ],
             ]),
-            const SizedBox(height: 10),
-            Text(label, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Js.ink, height: 1.2)),
+            const SizedBox(height: 8),
+            Text(label,
+                style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w500, color: Js.ink, height: 1.2)),
           ]),
         ),
       ),

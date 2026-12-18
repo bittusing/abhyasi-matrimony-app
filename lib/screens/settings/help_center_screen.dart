@@ -43,60 +43,49 @@ class HelpCenterScreen extends StatelessWidget {
             const Text('Help & Support', style: Js.h1),
             const SizedBox(height: 6),
             const Text(
-              'Get help with your account and find answers to common questions.',
-              style: TextStyle(fontSize: 15, color: Js.text, height: 1.35),
+              'You can get in touch with us for any query or help needed',
+              style: TextStyle(fontSize: 14.5, color: Js.text, height: 1.35),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 10),
             _row(
-              icon: Icons.help_outline,
-              color: Js.purple,
-              soft: Js.purpleSoft,
               title: 'Frequently Asked Questions',
-              subtitle: 'Get answers to common queries about your profile, password & membership',
+              subtitle: 'Get answers to common queries about memberships, privacy settings & more',
               onTap: () => _showFaqs(context),
             ),
             _row(
-              icon: Icons.email_outlined,
-              color: Js.red,
-              soft: Js.redSoft,
-              title: 'Email',
-              subtitle: SettingsService.settings.value.supportEmail,
+              title: 'Email Support',
+              subtitle: 'Write to us at ${SettingsService.settings.value.supportEmail}',
               onTap: () async {
                 final uri = SettingsService.settings.value.emailUri;
-                if (await canLaunchUrl(uri)) {
-                  await launchUrl(uri);
-                }
+                if (await canLaunchUrl(uri)) await launchUrl(uri);
               },
             ),
             _row(
-              icon: Icons.phone_outlined,
-              color: Js.green,
-              soft: const Color(0xFFE6F4EA),
-              title: 'Phone',
-              subtitle: '+91-9450312512',
+              title: 'Call Support',
+              subtitle: 'Talk to our team at ${SettingsService.settings.value.supportPhone}',
               onTap: () async {
-                final uri = Uri.parse('tel:+919450312512');
-                if (await canLaunchUrl(uri)) {
-                  await launchUrl(uri);
-                }
+                final uri = SettingsService.settings.value.phoneUri;
+                if (await canLaunchUrl(uri)) await launchUrl(uri);
               },
             ),
             _row(
-              icon: Icons.rate_review_outlined,
-              color: Js.orange,
-              soft: Js.orangeSoft,
               title: 'Feedback',
               subtitle: 'Tell us what you liked or what we can improve',
               onTap: () => context.push('/feedback'),
             ),
-            const SizedBox(height: 36),
-            const Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text('Made with ', style: TextStyle(fontSize: 15, color: Js.muted)),
-                Icon(Icons.favorite, size: 18, color: Js.red),
-                Text(' in India', style: TextStyle(fontSize: 15, color: Js.muted)),
-              ],
+            _row(
+              titleSpan: const TextSpan(children: [
+                TextSpan(text: 'About Us'),
+                TextSpan(
+                    text: ' (Version 1.0.2)',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w400, color: Js.muted)),
+              ]),
+              subtitleWidget: const Row(children: [
+                Text('Made with ', style: TextStyle(fontSize: 13.5, color: Js.text)),
+                Icon(Icons.favorite, size: 15, color: Js.red),
+                Text(' in India', style: TextStyle(fontSize: 13.5, color: Js.text)),
+              ]),
+              onTap: () => context.push('/terms'),
             ),
           ],
         ),
@@ -105,34 +94,28 @@ class HelpCenterScreen extends StatelessWidget {
   }
 
   Widget _row({
-    required IconData icon,
-    required Color color,
-    required Color soft,
-    required String title,
-    required String subtitle,
+    String? title,
+    InlineSpan? titleSpan,
+    String? subtitle,
+    Widget? subtitleWidget,
     required VoidCallback onTap,
   }) {
+    const titleStyle = TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Js.ink);
     return InkWell(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 16),
+        padding: const EdgeInsets.symmetric(vertical: 14),
         decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Js.line))),
         child: Row(
           children: [
-            Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(color: soft, shape: BoxShape.circle),
-              child: Icon(icon, color: color, size: 22),
-            ),
-            const SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: Js.ink)),
+                  Text.rich(titleSpan ?? TextSpan(text: title), style: titleStyle),
                   const SizedBox(height: 3),
-                  Text(subtitle, style: const TextStyle(fontSize: 14, color: Js.muted, height: 1.3)),
+                  subtitleWidget ??
+                      Text(subtitle ?? '', style: const TextStyle(fontSize: 13.5, color: Js.text, height: 1.3)),
                 ],
               ),
             ),

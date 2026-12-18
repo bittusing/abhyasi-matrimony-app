@@ -13,6 +13,9 @@ class MemberCard {
   final bool isVerified;
   final bool goldBadge;
   final bool isPaid;
+
+  /// The member's plan, e.g. "Gold", while it is active
+  final String? planName;
   final bool isSpotlight;
   final bool isCompatible;
 
@@ -34,6 +37,24 @@ class MemberCard {
   final DateTime? actionAt;
   final Map<String, String> labels;
 
+  /// Sent interests: reminders still allowed, and when the next one may go (null: now).
+  int? remindersLeft;
+  DateTime? nextReminderAt;
+  int reminderCount;
+
+  /// Received interests: when the sender last reminded you.
+  final DateTime? remindedAt;
+
+  /// Paid and spotlight members get the coloured border and a badge on their card.
+  bool get isPremium => isPaid || isSpotlight;
+
+  /// Text of the badge over the name.
+  String? get badgeText => isSpotlight
+      ? 'Spotlight'
+      : isPaid
+          ? (planName ?? 'Premium')
+          : null;
+
   MemberCard({
     required this.id,
     this.heartsId,
@@ -46,6 +67,7 @@ class MemberCard {
     this.isVerified = false,
     this.goldBadge = false,
     this.isPaid = false,
+    this.planName,
     this.isSpotlight = false,
     this.isCompatible = false,
     this.gunas,
@@ -60,6 +82,10 @@ class MemberCard {
     this.joinedAt,
     this.actionAt,
     this.labels = const {},
+    this.remindersLeft,
+    this.nextReminderAt,
+    this.reminderCount = 0,
+    this.remindedAt,
   });
 
   factory MemberCard.fromJson(Map<String, dynamic> j) {
@@ -79,11 +105,15 @@ class MemberCard {
       dob: DateTime.tryParse('${j['dob']}'),
       heightInches: j['height'] is num ? (j['height'] as num).toInt() : int.tryParse('${j['height']}'),
       gender: j['gender']?.toString(),
-      photoIds: [for (final p in sorted) if (p['id'] != null) '${p['id']}'],
+      photoIds: [
+        for (final p in sorted)
+          if (p['id'] != null) '${p['id']}'
+      ],
       photosHidden: j['photosHidden'] == true,
       isVerified: j['isVerified'] == true,
       goldBadge: j['goldBadge'] == true,
       isPaid: j['isPaid'] == true,
+      planName: (j['planName'] == null || '${j['planName']}'.trim().isEmpty) ? null : '${j['planName']}'.trim(),
       isSpotlight: j['isSpotlight'] == true,
       isCompatible: j['isCompatible'] == true,
       gunas: (j['gunas'] as num?)?.toDouble(),
@@ -98,8 +128,16 @@ class MemberCard {
       joinedAt: DateTime.tryParse('${j['joinedAt']}'),
       actionAt: DateTime.tryParse('${j['actionAt'] ?? j['createdAt'] ?? j['updatedAt']}'),
       labels: labels,
+      remindersLeft: (j['remindersLeft'] as num?)?.toInt(),
+      nextReminderAt: DateTime.tryParse('${j['nextReminderAt']}'),
+      reminderCount: (j['reminderCount'] as num?)?.toInt() ?? 0,
+      remindedAt: DateTime.tryParse('${j['remindedAt']}'),
     );
   }
+
+  /// A reminder can go now (the server checks again).
+  bool get canRemind =>
+      (remindersLeft ?? 1) > 0 && (nextReminderAt == null || nextReminderAt!.isBefore(DateTime.now()));
 
   String get profileCode => heartsId == null ? '' : 'ABH-$heartsId';
 
@@ -114,15 +152,12 @@ class MemberCard {
 
   String get heightText => formatHeight(heightInches);
 
-  String? photoUrl({int width = 960}) => photoIds.isEmpty || photosHidden
-      ? null
-      : ApiConfig.buildImageUrl(id, photoIds.first, width: width);
+  String? photoUrl({int width = 960}) =>
+      photoIds.isEmpty || photosHidden ? null : ApiConfig.buildImageUrl(id, photoIds.first, width: width);
 
-  bool get isOnline =>
-      lastActiveAt != null && DateTime.now().difference(lastActiveAt!).inMinutes < 10;
+  bool get isOnline => lastActiveAt != null && DateTime.now().difference(lastActiveAt!).inMinutes < 10;
 
-  bool get isActiveToday =>
-      lastActiveAt != null && DateTime.now().difference(lastActiveAt!).inHours < 24;
+  bool get isActiveToday => lastActiveAt != null && DateTime.now().difference(lastActiveAt!).inHours < 24;
 
   bool get isNew => joinedAt != null && DateTime.now().difference(joinedAt!).inDays < 7;
 
@@ -138,9 +173,7 @@ class MemberCard {
   }
 
   /// "5' 3" · Lucknow · Brahmin"
-  String get line1 => [heightText, labels['city'], labels['caste']]
-      .where((s) => s != null && s.isNotEmpty)
-      .join(' · ');
+  String get line1 => [heightText, labels['city'], labels['caste']].where((s) => s != null && s.isNotEmpty).join(' · ');
 
   /// "Doctor · Earns Rs. 5 - 7.5 Lakh"
   String get line2 => [
@@ -156,8 +189,7 @@ class MemberCard {
     return '$n/36 Gunas match';
   }
 
-  String? get managedByText =>
-      labels['managedBy'] == null ? null : 'Profile managed by ${labels['managedBy']}';
+  String? get managedByText => labels['managedBy'] == null ? null : 'Profile managed by ${labels['managedBy']}';
 
   bool get hasPendingInterestFromThem => receivedInterest == 'new';
   bool get isConnected => sentInterest == 'accept' || receivedInterest == 'accept';
@@ -179,18 +211,22 @@ class MemberPage {
 
   MemberPage(this.items, {this.total = 0, this.hasMore = false, this.chips = const []});
 
+  static final empty = MemberPage(const []);
+
   factory MemberPage.fromJson(dynamic json) {
     if (json is List) {
-      final items = [for (final e in json) if (e is Map) MemberCard.fromJson(e.cast())];
+      final items = [
+        for (final e in json)
+          if (e is Map) MemberCard.fromJson(e.cast())
+      ];
       return MemberPage(items, total: items.length);
     }
     final j = (json as Map).cast<String, dynamic>();
-    final list = j['filteredProfiles'] ??
-        j['shortlistedProfilesData'] ??
-        j['ignoreListData'] ??
-        j['data'] ??
-        const [];
-    final items = [for (final e in list as List) if (e is Map) MemberCard.fromJson(e.cast())];
+    final list = j['filteredProfiles'] ?? j['shortlistedProfilesData'] ?? j['ignoreListData'] ?? j['data'] ?? const [];
+    final items = [
+      for (final e in list as List)
+        if (e is Map) MemberCard.fromJson(e.cast())
+    ];
     return MemberPage(
       items,
       total: (j['total'] as num?)?.toInt() ?? items.length,

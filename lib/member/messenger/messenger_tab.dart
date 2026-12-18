@@ -27,6 +27,10 @@ class _MessengerTabState extends State<MessengerTab> with SingleTickerProviderSt
   List<ChatSummary> _chats = [];
   List<MemberCard> _accepted = [];
   List<MemberCard> _interests = [];
+
+  /// Members who match the partner preference and were on the app in the last few minutes
+  List<MemberCard> _onlineMatches = [];
+  int _onlineTotal = 0;
   bool _loading = true;
   String? _error;
 
@@ -59,6 +63,7 @@ class _MessengerTabState extends State<MessengerTab> with SingleTickerProviderSt
         _api.list('dashboard/getAcceptanceProfiles/acceptedMe', limit: 50),
         _api.list('dashboard/getAcceptanceProfiles/acceptedByMe', limit: 50),
         _api.list('interest/getInterests', limit: 50),
+        _api.matches(filters: const {'smart': ['online']}, limit: 20).catchError((_) => MemberPage.empty),
       ]);
       if (!mounted) return;
       final seen = <String>{};
@@ -69,6 +74,9 @@ class _MessengerTabState extends State<MessengerTab> with SingleTickerProviderSt
             if (seen.add(m.id)) m
         ];
         _interests = (r[3] as MemberPage).items;
+        final onlinePage = r[4] as MemberPage;
+        _onlineMatches = onlinePage.items;
+        _onlineTotal = onlinePage.total;
         _error = null;
       });
       context.read<MemberProvider>().setUnreadChats(_chats.fold(0, (s, c) => s + c.unreadCount));
@@ -87,7 +95,13 @@ class _MessengerTabState extends State<MessengerTab> with SingleTickerProviderSt
   @override
   Widget build(BuildContext context) {
     final online = context.watch<ChatSocket>().online;
-    final onlineMatches = _accepted.where((m) => online.contains(m.id)).toList();
+    // Online matches from the search, plus accepted members the chat server sees online
+    final seen = <String>{};
+    final onlineMatches = [
+      for (final m in [..._accepted.where((m) => online.contains(m.id)), ..._onlineMatches])
+        if (seen.add(m.id)) m
+    ];
+    final onlineCount = _onlineTotal + _accepted.where((m) => online.contains(m.id) && !_onlineMatches.any((o) => o.id == m.id)).length;
     return SafeArea(
       bottom: false,
       child: Column(children: [
@@ -98,11 +112,12 @@ class _MessengerTabState extends State<MessengerTab> with SingleTickerProviderSt
             onRefresh: _load,
             child: NestedScrollView(
               headerSliverBuilder: (context, _) => [
-                SliverToBoxAdapter(child: _onlineStrip(onlineMatches)),
+                if (onlineMatches.isNotEmpty) SliverToBoxAdapter(child: _onlineStrip(onlineMatches, onlineCount)),
                 const SliverToBoxAdapter(
                   child: Padding(
-                    padding: EdgeInsets.fromLTRB(16, 18, 16, 4),
-                    child: Text('My Conversations', style: Js.h2),
+                    padding: EdgeInsets.fromLTRB(16, 14, 16, 0),
+                    child: Text('My Conversations',
+                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Js.ink)),
                   ),
                 ),
                 SliverToBoxAdapter(
@@ -110,11 +125,15 @@ class _MessengerTabState extends State<MessengerTab> with SingleTickerProviderSt
                     controller: _tabs,
                     isScrollable: true,
                     tabAlignment: TabAlignment.start,
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    labelPadding: const EdgeInsets.symmetric(horizontal: 10),
                     indicatorColor: Js.red,
-                    indicatorWeight: 3,
+                    indicatorWeight: 2.5,
+                    indicatorSize: TabBarIndicatorSize.tab,
                     labelColor: Js.ink,
-                    unselectedLabelColor: Js.muted,
-                    labelStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                    unselectedLabelColor: const Color(0xFF6B717C),
+                    labelStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                    unselectedLabelStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w400),
                     dividerColor: Js.line,
                     tabs: const [Tab(text: 'Accepted'), Tab(text: 'Interests'), Tab(text: 'Calls & Contacts')],
                   ),
@@ -132,53 +151,103 @@ class _MessengerTabState extends State<MessengerTab> with SingleTickerProviderSt
     );
   }
 
-  Widget _onlineStrip(List<MemberCard> list) {
+  Widget _onlineStrip(List<MemberCard> list, int total) {
+    const shown = 5;
+    final more = total - shown;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Padding(
-        padding: const EdgeInsets.fromLTRB(16, 10, 8, 0),
+        padding: const EdgeInsets.fromLTRB(16, 10, 6, 0),
         child: Row(children: [
-          const Text('Online Matches', style: Js.h2),
+          const Text('Online Matches', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Js.ink)),
           const SizedBox(width: 8),
-          Text('${list.length}', style: const TextStyle(fontSize: 17, color: Js.muted)),
+          Text('$total', style: const TextStyle(fontSize: 15, color: Color(0xFF6B717C))),
+          const Spacer(),
+          TextButton(
+            onPressed: () => _openOnlineList(list),
+            style: TextButton.styleFrom(
+                foregroundColor: Js.red, visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 10)),
+            child: const Text('View All', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+          ),
         ]),
       ),
       const Padding(
-        padding: EdgeInsets.fromLTRB(16, 4, 16, 10),
-        child: Text('Initiate a chat with your matches to get faster response', style: Js.small),
+        padding: EdgeInsets.fromLTRB(16, 0, 16, 12),
+        child: Text('Initiate a chat with your matches to get faster response',
+            style: TextStyle(fontSize: 13, color: Color(0xFF4B5160))),
       ),
       SizedBox(
-        height: list.isEmpty ? 44 : 100,
-        child: list.isEmpty
-            ? const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 16),
-                child: Text('None of your accepted matches is online right now.',
-                    style: TextStyle(color: Js.muted, fontStyle: FontStyle.italic)),
-              )
-            : ListView.separated(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                itemCount: list.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 16),
-                itemBuilder: (context, i) {
-                  final m = list[i];
-                  return InkWell(
-                    onTap: () => _openChat(m.id, m.displayName),
-                    child: SizedBox(
-                      width: 70,
-                      child: Column(children: [
-                        MemberAvatar(url: m.photoUrl(width: 160), size: 62, name: m.displayName, online: true),
-                        const SizedBox(height: 6),
-                        Text(m.displayName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 13, color: Js.ink)),
-                      ]),
-                    ),
-                  );
-                },
-              ),
+        height: 86,
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          children: [
+            for (final m in list.take(shown)) _onlineAvatar(m),
+            if (more > 0)
+              _bubble(
+                  onTap: () => _openOnlineList(list),
+                  child: Container(
+                    width: 56,
+                    height: 56,
+                    alignment: Alignment.center,
+                    decoration: const BoxDecoration(color: Color(0xFF2B2F38), shape: BoxShape.circle),
+                    child: Text('+$more',
+                        style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w700)),
+                  ),
+                  label: 'View All'),
+          ],
+        ),
       ),
     ]);
+  }
+
+  Widget _bubble({required Widget child, required String label, required VoidCallback onTap}) => InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: SizedBox(
+          width: 76,
+          child: Column(children: [
+            child,
+            const SizedBox(height: 6),
+            Text(label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 12.5, color: Js.ink)),
+          ]),
+        ),
+      );
+
+  Widget _onlineAvatar(MemberCard m) => _bubble(
+        onTap: () => _openOnline(m),
+        child: MemberAvatar(url: m.photoUrl(width: 160), size: 56, name: m.displayName, online: true),
+        label: m.displayName,
+      );
+
+  /// Connected members open the chat; others open their profile, where a chat can be started.
+  void _openOnline(MemberCard m) {
+    if (_accepted.any((a) => a.id == m.id)) {
+      _openChat(m.id, m.displayName);
+    } else {
+      context.push('/profile/${m.id}');
+    }
+  }
+
+  void _openOnlineList(List<MemberCard> list) {
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => Scaffold(
+        backgroundColor: Colors.white,
+        appBar: AppBar(
+          backgroundColor: Colors.white,
+          surfaceTintColor: Colors.white,
+          title: const Text('Online Matches', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700, color: Js.ink)),
+        ),
+        body: GridView.count(
+          crossAxisCount: 4,
+          padding: const EdgeInsets.all(12),
+          childAspectRatio: 0.78,
+          children: [for (final m in list) _onlineAvatar(m)],
+        ),
+      ),
+    ));
   }
 
   Widget _acceptedTab(Set<String> online) {
@@ -234,11 +303,21 @@ class _MessengerTabState extends State<MessengerTab> with SingleTickerProviderSt
     return ListView(padding: const EdgeInsets.only(top: 8, bottom: 20), children: [
       for (final m in _interests)
         _ChatRow(
-          row: _Row(m.id, m.displayName, m.photoUrl(width: 160),
-              [m.age == null ? null : '${m.age} Years', m.heightText, m.labels['occupation']]
-                  .where((e) => e != null && e.isNotEmpty)
-                  .join(', '),
-              null, 0, true),
+          row: _Row(
+              m.id,
+              m.displayName,
+              m.photoUrl(width: 160),
+              [
+                [m.age == null ? null : '${m.age} Years', m.heightText, m.labels['occupation']]
+                    .where((e) => e != null && e.isNotEmpty)
+                    .join(', '),
+                [m.labels['caste'], m.labels['motherTongue']].where((e) => e != null && e.isNotEmpty).join(', '),
+                [m.labels['income'], m.labels['maritalStatus']].where((e) => e != null && e.isNotEmpty).join(' '),
+              ].where((e) => e.isNotEmpty).join('\n'),
+              m.actionAt,
+              0,
+              false,
+              relative: true),
           online: false,
           onTap: () => context.push('/profile/${m.id}'),
         ),
@@ -254,7 +333,10 @@ class _Row {
   final DateTime? time;
   final int unread;
   final bool yourTurn;
-  _Row(this.id, this.name, this.photo, this.text, this.time, this.unread, this.yourTurn);
+
+  /// "14h ago" instead of a date
+  final bool relative;
+  _Row(this.id, this.name, this.photo, this.text, this.time, this.unread, this.yourTurn, {this.relative = false});
 }
 
 class _ChatRow extends StatelessWidget {
@@ -263,26 +345,34 @@ class _ChatRow extends StatelessWidget {
   final VoidCallback onTap;
   const _ChatRow({required this.row, required this.online, required this.onTap});
 
-  String _when(DateTime? t) {
+  String _when(DateTime? t, bool relative) {
     if (t == null) return '';
     final local = t.toLocal();
     final now = DateTime.now();
-    if (now.difference(local).inHours < 24 && now.day == local.day) return DateFormat('h:mm a').format(local);
+    final ago = now.difference(local);
+    if (relative) {
+      if (ago.inMinutes < 60) return '${ago.inMinutes.clamp(1, 59)}m ago';
+      if (ago.inHours < 24) return '${ago.inHours}h ago';
+      if (ago.inDays < 7) return '${ago.inDays}d ago';
+    } else if (ago.inHours < 24 && now.day == local.day) {
+      return DateFormat('h:mm a').format(local);
+    }
     return DateFormat('dd/MM/yy').format(local);
   }
 
   @override
   Widget build(BuildContext context) {
+    final multi = row.text.contains('\n');
     return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 10, 14, 0),
+        padding: const EdgeInsets.fromLTRB(10, 10, 16, 0),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          MemberAvatar(url: row.photo, size: 62, name: row.name, online: online),
-          const SizedBox(width: 14),
+          MemberAvatar(url: row.photo, size: 56, name: row.name, online: online),
+          const SizedBox(width: 16),
           Expanded(
             child: Container(
-              padding: const EdgeInsets.only(bottom: 14),
+              padding: const EdgeInsets.only(bottom: 12),
               decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Js.line))),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [
@@ -291,21 +381,23 @@ class _ChatRow extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                            fontSize: 18,
+                            fontSize: 17,
                             color: Js.ink,
-                            fontWeight: row.unread > 0 ? FontWeight.w700 : FontWeight.w600)),
+                            fontWeight: row.unread > 0 ? FontWeight.w700 : FontWeight.w500)),
                   ),
-                  Text(_when(row.time), style: Js.small),
+                  Text(_when(row.time, row.relative),
+                      style: const TextStyle(fontSize: 12.5, color: Color(0xFF6B717C))),
                 ]),
-                const SizedBox(height: 6),
-                Row(children: [
+                const SizedBox(height: 5),
+                Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
                   Expanded(
                     child: Text(row.text,
-                        maxLines: 1,
+                        maxLines: multi ? 3 : 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                            fontSize: 15,
-                            color: row.unread > 0 ? Js.ink : Js.muted,
+                            fontSize: 14.5,
+                            height: multi ? 1.45 : null,
+                            color: row.unread > 0 ? Js.ink : const Color(0xFF5F6670),
                             fontWeight: row.unread > 0 ? FontWeight.w600 : FontWeight.w400)),
                   ),
                   if (row.unread > 0)
@@ -313,14 +405,16 @@ class _ChatRow extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                       decoration: BoxDecoration(color: Js.red, borderRadius: BorderRadius.circular(10)),
                       child: Text('${row.unread}',
-                          style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
+                          style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w700)),
                     )
                   else if (row.yourTurn)
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                      margin: const EdgeInsets.only(left: 8),
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
-                          border: Border.all(color: Js.red), borderRadius: BorderRadius.circular(14)),
-                      child: const Text('Your Turn - Reply', style: TextStyle(color: Js.red, fontSize: 12)),
+                          border: Border.all(color: Js.red, width: 0.9), borderRadius: BorderRadius.circular(12)),
+                      child: const Text('Your Turn - Reply',
+                          style: TextStyle(color: Js.red, fontSize: 11, fontWeight: FontWeight.w500)),
                     ),
                 ]),
               ]),

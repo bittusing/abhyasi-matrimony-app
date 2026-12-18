@@ -268,6 +268,11 @@ class ProfileService {
   }
 
   // Update profile section (for edit pages)
+  /// Saves the "Add interests" picks (up to 5 keys).
+  Future<void> saveVibes(List<String> keys) async {
+    await _apiClient.patch<Map<String, dynamic>>('/personalDetails/vibes', body: {'vibes': keys});
+  }
+
   Future<Map<String, dynamic>> updateProfileSection(
     Map<String, dynamic> payload,
   ) async {

@@ -130,7 +130,7 @@ class _MembershipScreenState extends State<MembershipScreen> {
       // STEP 2: Open Razorpay checkout
       final options = {
         'key': orderResponse.keyId!,
-        'amount': orderResponse.amount * 100, // Convert to paise
+        'amount': orderResponse.amount, // the server sends paise already
         'name': 'Abhyasi Matrimony',
         'description': 'Membership: ${plan['name']}',
         'order_id': orderResponse.orderId,

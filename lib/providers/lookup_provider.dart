@@ -49,6 +49,8 @@ class LookupProvider with ChangeNotifier {
 
     _isLoading = true;
     _error = null;
+    // Screens call this from initState: tell listeners after the current build, not during it.
+    await Future<void>.delayed(Duration.zero);
     notifyListeners();
 
     try {

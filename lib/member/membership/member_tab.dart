@@ -6,6 +6,7 @@ import 'package:razorpay_flutter/razorpay_flutter.dart';
 import '../../providers/member_provider.dart';
 import '../../services/api_client.dart';
 import '../../services/member_api.dart';
+import 'mini_packs.dart';
 import '../../theme/js.dart';
 import '../widgets/member_actions.dart';
 
@@ -87,7 +88,7 @@ class _MemberTabState extends State<MemberTab> {
       }
       _razorpay.open({
         'key': r['keyId'],
-        'amount': ((r['amount'] as num?) ?? 0) * 100,
+        'amount': (r['amount'] as num?) ?? 0, // the server sends paise already
         'currency': r['currency'] ?? 'INR',
         'name': 'Abhyasi Matrimony',
         'description': 'Membership: ${plan['planName']}',
@@ -118,7 +119,9 @@ class _MemberTabState extends State<MemberTab> {
     final m = context.read<MemberProvider>();
     final b = m.plan?.benefit('spotlights');
     if (b == null || (b.remaining ?? 0) <= 0) {
-      return MemberActions.showUpgrade(context, 'You have no spotlight left in your plan.');
+      // Spotlights can also be bought on their own, or come from a pack bought earlier.
+      context.push('/spotlight');
+      return;
     }
     final yes = await MemberActions.confirmSpend(context,
         title: 'Start a Spotlight?',
@@ -149,7 +152,8 @@ class _MemberTabState extends State<MemberTab> {
             alignment: Alignment.centerRight,
             child: TextButton(
               onPressed: () => context.push('/help'),
-              child: const Text('Need help?', style: TextStyle(color: Js.red, fontSize: 16, fontWeight: FontWeight.w700)),
+              child:
+                  const Text('Need help?', style: TextStyle(color: Js.red, fontSize: 16, fontWeight: FontWeight.w700)),
             ),
           ),
           if (!m.planLoaded || _loading)
@@ -165,9 +169,16 @@ class _MemberTabState extends State<MemberTab> {
                 borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
               ),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(plan == null ? 'Choose your plan' : 'Extend or change your plan', style: Js.h1.copyWith(fontSize: 24)),
+                if (_plans.isNotEmpty)
+                  Text(
+                      _plans.length == 1
+                          ? (plan == null ? 'Your plan' : 'Renew your plan')
+                          : (plan == null ? 'Choose your plan' : 'Extend or change your plan'),
+                      style: Js.h1.copyWith(fontSize: 24)),
                 const SizedBox(height: 14),
                 for (final p in _plans) _planOption(p, current: plan?.planName == p['planName']),
+                const SizedBox(height: 12),
+                MiniPacks(onBought: () => context.read<MemberProvider>().refreshPlan().ignore()),
               ]),
             ),
           ],
@@ -354,7 +365,8 @@ class _MemberTabState extends State<MemberTab> {
               color: Js.red,
               borderRadius: BorderRadius.only(topLeft: Radius.circular(14), bottomRight: Radius.circular(12)),
             ),
-            child: const Text('Most popular', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
+            child: const Text('Most popular',
+                style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
           ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
@@ -379,8 +391,15 @@ class _MemberTabState extends State<MemberTab> {
                 ]),
               ),
             const SizedBox(height: 10),
-            JsButton(current ? 'Current plan · Renew' : amount == 0 ? 'Activate for free' : 'Continue to pay',
-                outlined: current, busy: _buying == '${p['_id']}', onPressed: _buying == null ? () => _buy(p) : null),
+            JsButton(
+                current
+                    ? 'Current plan · Renew'
+                    : amount == 0
+                        ? 'Activate for free'
+                        : 'Continue to pay',
+                outlined: current,
+                busy: _buying == '${p['_id']}',
+                onPressed: _buying == null ? () => _buy(p) : null),
           ]),
         ),
       ]),

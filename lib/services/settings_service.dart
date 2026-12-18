@@ -8,7 +8,7 @@ class SiteSettings {
   final String supportPhone;
 
   const SiteSettings({
-    this.supportEmail = 'connectinghearts.helpdesk@gmail.com',
+    this.supportEmail = 'support@abhyasimatrimony.com',
     this.supportPhone = '+91-9450312512',
   });
 

@@ -12,6 +12,8 @@ import '../../config/api_config.dart';
 import '../../utils/profile_utils.dart';
 import '../../models/profile_models.dart';
 import '../../member/widgets/photo_flow.dart';
+import '../../member/profile/profile_screen.dart';
+import '../../member/widgets/vibes.dart';
 
 /// My Profile / Edit Profile, laid out like the reference app's own-profile page:
 /// photo with "Add photos", a completion card, then one white card per section with
@@ -84,6 +86,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   String? _countryLabel;
   String? _stateLabel;
   String? _cityLabel;
+  String? _birthPlace;
 
   @override
   void initState() {
@@ -163,8 +166,14 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           }
         }
 
+        // Place of birth is stored as country / state / city ids too.
+        final horo = data['horoscope'] as Map<String, dynamic>? ?? {};
+        final birthPlace = await _placeLabel(lookupProvider,
+            horo['countryOfBirth']?.toString(), horo['stateOfBirth']?.toString(), horo['cityOfBirth']?.toString());
+
         if (!mounted) return;
         setState(() {
+          _birthPlace = birthPlace;
           _profileData = data;
           _error = null;
           _countryLabel = countryLabel;
@@ -186,6 +195,29 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         _isLoading = false;
       });
     }
+  }
+
+  /// "Lucknow, Uttar Pradesh, India" from location ids; parts that cannot be found are left out.
+  Future<String?> _placeLabel(LookupProvider lookup, String? country, String? state, String? city) async {
+    String? find(List<LookupOption> list, String? id) {
+      if (id == null || id.isEmpty) return null;
+      for (final o in list) {
+        if (o.value?.toString() == id) return o.label;
+      }
+      return null;
+    }
+
+    final parts = <String?>[];
+    try {
+      if (country != null && country.isNotEmpty && state != null && state.isNotEmpty) {
+        final states = await lookup.getStates(country);
+        if (city != null && city.isNotEmpty) parts.add(find(await lookup.getCities(state), city));
+        parts.add(find(states, state));
+      }
+    } catch (_) {}
+    parts.add(country == null ? null : lookup.getCountryLabel(country));
+    final out = parts.whereType<String>().where((s) => s.trim().isNotEmpty).toList();
+    return out.isEmpty ? null : out.join(', ');
   }
 
   Future<void> _pickImage() async {
@@ -375,11 +407,21 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     return genderMap[gender.toString().toLowerCase()] ?? gender.toString();
   }
 
-  String _getLabel(BuildContext context, String lookupKey, dynamic value) {
-    if (value == null) return _notFilled;
+  /// The label of a stored code. A value that is set but not in the list is shown as it is,
+  /// never as "Not Filled".
+  String _getLabel(BuildContext context, String lookupKey, dynamic value, [String? fallbackKey]) {
+    if (_v(value) == null) return _notFilled;
     final lookupProvider = Provider.of<LookupProvider>(context, listen: false);
-    final label = lookupProvider.getLabelFromValue(lookupKey, value);
-    return label ?? _notFilled;
+    final label = lookupProvider.getLabelFromValue(lookupKey, value) ??
+        (fallbackKey == null ? null : lookupProvider.getLabelFromValue(fallbackKey, value));
+    return _v(label) ?? _pretty(value.toString());
+  }
+
+  /// "software_professional" -> "Software professional"
+  String _pretty(String code) {
+    final t = code.replaceAll(RegExp(r'[_\-]+'), ' ').trim();
+    if (t.isEmpty) return _notFilled;
+    return t[0].toUpperCase() + t.substring(1);
   }
 
   String _formatArray(dynamic value, BuildContext context, String lookupKey) {
@@ -408,7 +450,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   String? _v(dynamic value) {
     if (value == null) return null;
     final s = value.toString().trim();
-    if (s.isEmpty || s == _notFilled || s == 'null') return null;
+    if (s.isEmpty || s == _notFilled || s == 'null' || s.toUpperCase() == 'NA' || s == '-') return null;
     return s;
   }
 
@@ -580,8 +622,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               : _Part(_getLabel(context, 'occupation', career['occupation']))],
           [_p(career['organisationName'], 'Organisation Name')],
         ]),
-        _row('Interested in settling abroad?',
-            _getLabel(context, 'interestedInSettlingAbroad', career['interestedInSettlingAbroad'])),
+        _row('Interested in settling abroad?', _formatYesNo(career['interestedInSettlingAbroad'])),
       ]),
       _Sec('Family', Icons.groups_outlined, '/edit-family', _keyFor('family'), [
         _row('About My Family', family['aboutMyFamily'] ?? family['aboutFamily']),
@@ -593,16 +634,19 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           ]
         ]),
         _row('Family Income', _formatIncome(family['familyIncome'])),
-        _row('Father is', _getLabel(context, 'occupation', family['fatherOccupation'])),
-        _row('Mother is', _getLabel(context, 'occupation', family['motherOccupation'])),
+        _row('Father is', _getLabel(context, 'fathersOccupation', family['fatherOccupation'], 'occupation')),
+        _row('Mother is', _getLabel(context, 'mothersOccupation', family['motherOccupation'], 'occupation')),
         _Item('Brother/Sister', [
           sibling(family['brothers'], family['marriedBrothers'], 'brother', 'brothers'),
           sibling(family['sisters'], family['marriedSisters'], 'sister', 'sisters'),
         ]),
         _row('Gothra', family['gothra']),
         _row('Living With Parents?', _formatYesNo(family['livingWithParents'])),
-        _row('Family based out of',
-            _getLabel(context, 'country', family['familyBasedOutOf'] ?? misc['country'])),
+        _row(
+            'Family based out of',
+            Provider.of<LookupProvider>(context, listen: false)
+                    .getCountryLabel(family['familyBasedOutOf'] ?? misc['country']) ??
+                family['familyBasedOutOf']),
       ]),
       _Sec('Contact Details', Icons.phone_outlined, '/edit-contact', _keyFor('contact'), [
         _row('Mobile no.', contact['phoneNumber'],
@@ -614,13 +658,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         _row('Landline no.', contact['landline']),
       ]),
       _Sec('Horoscope', Icons.auto_awesome_outlined, '/edit-horoscope', _keyFor('horoscope'), [
-        _row(
-            'Place of Birth',
-            [
-              _getLabel(context, 'city', horoscope['cityOfBirth']),
-              _getLabel(context, 'state', horoscope['stateOfBirth']),
-              _getLabel(context, 'country', horoscope['countryOfBirth']),
-            ].where((s) => s != _notFilled && s.isNotEmpty).join(', ')),
+        _row('Place of Birth', _birthPlace),
         _row('Time of Birth', horoscope['timeOfBirth']),
         _Item('More About Horoscope', [
           [_p(_getLabel(context, 'rashi', horoscope['rashi']), 'Rashi/Moon Sign', prefix: 'Rashi/Moon Sign - ')],
@@ -967,6 +1005,66 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     );
   }
 
+  List<String> get _vibeKeys {
+    final life = _profileData?['lifeStyleData'] as Map<String, dynamic>? ?? const {};
+    return [for (final k in (life['vibes'] as List?) ?? const []) '$k'];
+  }
+
+  Future<void> _pickVibes() async {
+    final saved = await Navigator.of(context).push<List<String>>(MaterialPageRoute(
+      fullscreenDialog: true,
+      builder: (_) => VibePickerScreen(initial: _vibeKeys, onSave: _profileService.saveVibes),
+    ));
+    if (saved != null && mounted) {
+      jsToast(context, 'Interests saved');
+      await _loadProfile(silent: true);
+    }
+  }
+
+  /// "Interests (3/5)" with emoji pills, or a "What's your vibe?" invitation when none are picked.
+  Widget _vibesCard() {
+    final vibes = vibesFrom(_vibeKeys);
+    if (vibes.isEmpty) {
+      return Container(
+        margin: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(6),
+          gradient: const LinearGradient(colors: [Color(0xFFFDE6EA), Color(0xFFEDE7FB)]),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text("What's your vibe?", style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700, color: Js.ink)),
+          const SizedBox(height: 4),
+          const Text('Add interests to show your personality and start better conversations.',
+              style: TextStyle(fontSize: 14, color: Color(0xFF4B5160), height: 1.35)),
+          const SizedBox(height: 12),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final k in const ['meditation', 'cooking', 'trekking', 'reading']) VibeChip(vibeFor(k)!),
+          ]),
+          const SizedBox(height: 10),
+          TextButton(
+            onPressed: _pickVibes,
+            style: TextButton.styleFrom(padding: EdgeInsets.zero, foregroundColor: Js.red),
+            child: const Row(mainAxisSize: MainAxisSize.min, children: [
+              Text('Pick your interests', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+              SizedBox(width: 8),
+              Icon(Icons.arrow_forward, size: 18),
+            ]),
+          ),
+        ]),
+      );
+    }
+    return _card(
+      title: 'Interests (${vibes.length}/$maxVibes)',
+      icon: Icons.format_quote_rounded,
+      onAction: _pickVibes,
+      body: Padding(
+        padding: const EdgeInsets.only(bottom: 14, top: 4),
+        child: Wrap(spacing: 8, runSpacing: 10, children: [for (final v in vibes) VibeChip(v)]),
+      ),
+    );
+  }
+
   Widget _buildPhotosCard(List<dynamic> profilePics, String clientId, String gender) {
     return _card(
       key: _photosKey,
@@ -1225,10 +1323,18 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         actions: [
           IconButton(
             tooltip: 'Photos',
-            icon: const Icon(Icons.add_a_photo_outlined, size: 25, color: Js.ink),
+            icon: const Icon(Icons.add_a_photo_outlined, size: 24, color: Js.ink),
             onPressed: () => _scrollTo(_photosKey),
           ),
-          const SizedBox(width: 6),
+          IconButton(
+            tooltip: 'Preview',
+            icon: const Icon(Icons.visibility_outlined, size: 25, color: Js.ink),
+            onPressed: clientId.isEmpty
+                ? null
+                : () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => ProfileScreen(id: clientId, ownPreview: true))),
+          ),
+          const SizedBox(width: 4),
         ],
       ),
       body: Stack(
@@ -1246,7 +1352,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   _buildPhotoHeader(profileImageUrl, gender, profilePics),
                   _buildCompletionCard(percent, firstEmpty, profilePics.isEmpty),
                   _buildPhotosCard(profilePics, clientId, gender),
-                  for (final s in sections)
+                  for (final s in sections) ...[
+                    if (s.title == 'Lifestyle') _vibesCard(),
                     _card(
                       key: s.key,
                       title: s.title,
@@ -1254,6 +1361,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       onAction: () => _openEdit(s.route),
                       body: _sectionBody(s),
                     ),
+                  ],
                 ],
               ),
             ),

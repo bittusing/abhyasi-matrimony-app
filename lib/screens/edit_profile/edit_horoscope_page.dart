@@ -9,7 +9,9 @@ import '../../member/widgets/js_form.dart';
 import '../../theme/js.dart';
 
 class EditHoroscopePage extends StatefulWidget {
-  const EditHoroscopePage({super.key});
+  /// Opened from Kundli Milan: explains why birth details are needed.
+  final bool forKundli;
+  const EditHoroscopePage({super.key, this.forKundli = false});
 
   @override
   State<EditHoroscopePage> createState() => _EditHoroscopePageState();
@@ -254,12 +256,13 @@ class _EditHoroscopePageState extends State<EditHoroscopePage> {
     }
 
     return JsEditFrame(
-      title: 'Horoscope',
+      title: widget.forKundli ? 'Create Horoscope' : 'Horoscope',
       formKey: _formKey,
       loading: _isLoading,
       saving: _isSubmitting,
       onSave: _handleSubmit,
       children: [
+        if (widget.forKundli) const _KundliHowTo(),
         JsSelect(
           label: 'Rashi',
           value: _rashi,
@@ -337,6 +340,41 @@ class _EditHoroscopePageState extends State<EditHoroscopePage> {
           onChanged: (value) => setState(() => _manglik = value),
         ),
       ],
+    );
+  }
+}
+
+/// Why the form is needed, shown when it is opened from Kundli Milan.
+class _KundliHowTo extends StatelessWidget {
+  const _KundliHowTo();
+
+  @override
+  Widget build(BuildContext context) {
+    Widget step(String n, String text) => Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Container(
+              width: 22,
+              height: 22,
+              alignment: Alignment.center,
+              decoration: const BoxDecoration(color: Js.purple, shape: BoxShape.circle),
+              child: Text(n, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
+            ),
+            const SizedBox(width: 10),
+            Expanded(child: Text(text, style: const TextStyle(fontSize: 14, color: Js.text, height: 1.35))),
+          ]),
+        );
+    return Container(
+      margin: const EdgeInsets.only(top: 12, bottom: 18),
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+      decoration: BoxDecoration(color: Js.lavender, borderRadius: BorderRadius.circular(12)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('How Kundli Milan works', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Js.ink)),
+        step('1', 'Add your date, time and place of birth below. It takes a minute and is needed only once.'),
+        step('2', 'We make your Janampatri (birth chart) from these details.'),
+        step('3', 'Every profile that has birth details then shows your Guna match out of 36, with Manglik and dosh checks.'),
+        step('4', 'If a profile has no birth details yet, tap "Request Horoscope" on it and they are asked to add theirs.'),
+      ]),
     );
   }
 }

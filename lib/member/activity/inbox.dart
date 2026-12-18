@@ -36,13 +36,12 @@ class InboxList {
   });
 }
 
-String _on(MemberCard m) =>
-    m.actionAt == null ? '' : '\non ${DateFormat('d MMM yy').format(m.actionAt!.toLocal())}';
-String _received(MemberCard m) =>
-    '${m.isSuperReceived ? 'Super Interest Received' : 'Interest Received'}${_on(m)}';
+String _on(MemberCard m) => m.actionAt == null ? '' : '\non ${DateFormat('d MMM yy').format(m.actionAt!.toLocal())}';
+String _received(MemberCard m) => m.remindedAt != null
+    ? 'Reminder Received\non ${DateFormat('d MMM yy').format(m.remindedAt!.toLocal())}'
+    : '${m.isSuperReceived ? 'Super Interest Received' : 'Interest Received'}${_on(m)}';
 String _sent(MemberCard m) => '${m.isSuperSent ? 'Super Interest Sent' : 'Interest Sent'}${_on(m)}';
-String _accepted(MemberCard m) =>
-    '${m.sentInterest == 'accept' ? 'Accepted your interest' : 'You accepted'}${_on(m)}';
+String _accepted(MemberCard m) => '${m.sentInterest == 'accept' ? 'Accepted your interest' : 'You accepted'}${_on(m)}';
 
 class Inboxes {
   static final received = InboxList(
@@ -53,6 +52,16 @@ class Inboxes {
       header: _received,
       emptyTitle: 'No new interests',
       emptyText: 'Interests that members send you appear here.');
+
+  /// Interests from members who do not fit your criteria (Privacy Settings → "Only to matches that fit My criteria").
+  static final filtered = InboxList(
+      label: 'Filtered',
+      countKey: 'filteredInterests',
+      endpoints: const ['interest/getFilteredInterests'],
+      seenType: 'filteredInterests',
+      header: _received,
+      emptyTitle: 'No filtered interests',
+      emptyText: 'Interests from members who do not fit your criteria appear here, so they do not crowd your inbox.');
   static final accepted = InboxList(
       label: 'Accepted',
       countKey: 'accepted',
@@ -142,6 +151,7 @@ class Inboxes {
 
   static final byName = {
     'received': received,
+    'filtered': filtered,
     'accepted': accepted,
     'sent': sent,
     'visitors': visitors,
@@ -196,8 +206,7 @@ class InboxLoader extends ChangeNotifier {
       page++;
       if (list.seenType != null) {
         MemberApi.instance
-            .markSeen([for (final p in pages) ...p.items.map((e) => e.id)], list.seenType!)
-            .catchError((_) {});
+            .markSeen([for (final p in pages) ...p.items.map((e) => e.id)], list.seenType!).catchError((_) {});
       }
     } on ApiException catch (e) {
       final d = e.details;
@@ -318,8 +327,7 @@ class _InboxViewState extends State<InboxView> with AutomaticKeepAliveClientMixi
           itemBuilder: (context, i) {
             if (i >= loader.items.length) {
               return const Padding(
-                  padding: EdgeInsets.all(20),
-                  child: Center(child: CircularProgressIndicator(color: Js.red)));
+                  padding: EdgeInsets.all(20), child: Center(child: CircularProgressIndicator(color: Js.red)));
             }
             final m = loader.items[i];
             return Padding(
@@ -347,8 +355,7 @@ Widget _actionsFor(BuildContext context, InboxList l, MemberCard m, VoidCallback
   if (l == Inboxes.blocked || l == Inboxes.ignored) {
     final blocked = l == Inboxes.blocked;
     return Center(
-      child: RoundAction(blocked ? Icons.lock_open : Icons.undo, blocked ? 'Unblock' : 'Un-ignore',
-          onTap: () async {
+      child: RoundAction(blocked ? Icons.lock_open : Icons.undo, blocked ? 'Unblock' : 'Un-ignore', onTap: () async {
         final ok = blocked
             ? await MemberActions.block(context, m.id, m.displayName, false)
             : await MemberApi.instance.ignore(m.id, false).then((_) => true, onError: (_) => false);
@@ -356,7 +363,7 @@ Widget _actionsFor(BuildContext context, InboxList l, MemberCard m, VoidCallback
       }),
     );
   }
-  return CardActions(m: m, onGone: remove);
+  return CardActions(m: m, onGone: remove, sentList: l == Inboxes.sent);
 }
 
 class InboxEmpty extends StatelessWidget {

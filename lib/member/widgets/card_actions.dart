@@ -10,7 +10,10 @@ class CardActions extends StatefulWidget {
 
   /// Called when the card should leave the list (ignored, declined ...)
   final VoidCallback? onGone;
-  const CardActions({super.key, required this.m, this.onGone});
+
+  /// In the "Sent" list a waiting interest gets Remind / Super Interest / Chat, like the reference app.
+  final bool sentList;
+  const CardActions({super.key, required this.m, this.onGone, this.sentList = false});
 
   @override
   State<CardActions> createState() => _CardActionsState();
@@ -40,14 +43,27 @@ class _CardActionsState extends State<CardActions> {
             color: const Color(0x88444444),
             onTap: () => _do(() => MemberActions.answer(c, m, accept: false), removes: true)),
         RoundAction(Icons.check, 'Accept Interest',
-            size: 60,
-            color: Js.green,
-            onTap: () => _do(() => MemberActions.answer(c, m, accept: true))),
+            size: 60, color: Js.green, onTap: () => _do(() => MemberActions.answer(c, m, accept: true))),
       ]);
     }
 
     final connected = m.isConnected;
     final sent = m.sentInterest == 'new';
+    if (sent && widget.sentList) {
+      final ready = m.canRemind;
+      return Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
+        RoundAction(ready ? Icons.notifications_none : Icons.notifications_paused_outlined,
+            m.reminderCount > 0 && !ready ? 'Reminded' : 'Remind',
+            color: ready ? const Color(0x66000000) : const Color(0x33000000),
+            iconColor: ready ? Colors.white : Colors.white60,
+            labelColor: ready ? Colors.white : Colors.white70,
+            onTap: () => _do(() => MemberActions.remind(c, m))),
+        RoundAction(Icons.favorite_border, m.isSuperSent ? 'Super Sent' : 'Super Interest',
+            color: m.isSuperSent ? const Color(0x33000000) : const Color(0x66000000),
+            onTap: m.isSuperSent ? null : () => _do(() => MemberActions.sendSuperInterest(c, m))),
+        RoundAction(Icons.chat_bubble_outline, 'Chat', onTap: () => MemberActions.chat(c, m.id, m.displayName)),
+      ]);
+    }
     return Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
       if (connected)
         RoundAction(Icons.how_to_reg, 'Connected', color: Js.green, onTap: () {})
