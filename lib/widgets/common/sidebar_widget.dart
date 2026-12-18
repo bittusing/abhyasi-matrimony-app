@@ -547,15 +547,15 @@ class _SidebarWidgetState extends State<SidebarWidget> {
   Widget _buildLogoutButton(BuildContext context, AuthProvider authProvider) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.red.withOpacity(0.1),
+        color: AppColors.soft,
         borderRadius: BorderRadius.circular(12),
       ),
       child: ListTile(
-        leading: const Icon(Icons.logout, color: Colors.red),
+        leading: const Icon(Icons.logout, color: AppColors.primary),
         title: const Text(
           'Logout',
           style: TextStyle(
-            color: Colors.red,
+            color: AppColors.primary,
             fontWeight: FontWeight.w600,
           ),
         ),

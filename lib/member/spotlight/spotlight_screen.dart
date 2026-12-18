@@ -98,7 +98,7 @@ class _SpotlightScreenState extends State<SpotlightScreen> {
         'description': '${pack['title'] ?? 'Spotlight pack'}',
         'order_id': r['orderId'],
         'prefill': {if (m.name.isNotEmpty) 'name': m.name},
-        'theme': {'color': '#C4223C'},
+        'theme': {'color': '#BB0339'},
       });
     } on ApiException catch (e) {
       if (mounted) {

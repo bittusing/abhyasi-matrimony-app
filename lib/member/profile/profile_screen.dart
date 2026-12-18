@@ -149,7 +149,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final mq = MediaQuery.of(context);
     final h = mq.size.height;
     return Scaffold(
-      backgroundColor: const Color(0xFFF6F6F7),
+      backgroundColor: const Color(0xFFFAFAFA),
       body: Stack(children: [
         CustomScrollView(controller: _scroll, slivers: [
           SliverAppBar(
@@ -402,7 +402,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           bottom: 0,
           child: Container(
             decoration: const BoxDecoration(
-                color: Color(0xFFF6F6F7), borderRadius: BorderRadius.vertical(top: Radius.circular(18))),
+                color: Color(0xFFFAFAFA), borderRadius: BorderRadius.vertical(top: Radius.circular(18))),
             padding: const EdgeInsets.fromLTRB(20, 22, 20, 0),
             child: _error != null
                 ? Text(_error!, textAlign: TextAlign.center, style: Js.body)
@@ -482,6 +482,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ])
             _soft(t),
         ]),
+        for (final p in (life['prompts'] as List?)?.whereType<Map>() ?? const <Map>[])
+          if (v(p['a']) != null) _promptQuote(v(p['question']) ?? '', p['a'].toString()),
       ]),
       if (_photos.length > 1)
         _section(k('Photos'), 'Photos', [
@@ -652,6 +654,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ]),
     );
   }
+
+  /// One answered prompt, as a quote card in About.
+  Widget _promptQuote(String question, String answer) => Container(
+        width: double.infinity,
+        margin: const EdgeInsets.only(top: 12),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+        decoration: BoxDecoration(color: Js.redSoft, borderRadius: BorderRadius.circular(14)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Icon(Icons.format_quote_rounded, color: Js.red, size: 26),
+          Text(question, style: const TextStyle(fontSize: 13, color: Js.muted)),
+          const SizedBox(height: 4),
+          Text(answer, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Js.ink, height: 1.35)),
+        ]),
+      );
 
   Widget _section(Key key, String? title, List<Widget> children) {
     final shown = children.where((w) => w is! SizedBox || w.height != 0).toList();

@@ -439,7 +439,7 @@ class _ChatScreenState extends State<ChatScreen> {
             ValueListenableBuilder<TextEditingValue>(
               valueListenable: _input,
               builder: (_, v, __) => Material(
-                color: v.text.trim().isEmpty ? const Color(0xFFF59AAA) : Js.red,
+                color: v.text.trim().isEmpty ? const Color(0xFFE39BBD) : Js.red,
                 shape: const CircleBorder(),
                 child: IconButton(onPressed: _send, icon: const Icon(Icons.send_outlined, color: Colors.white)),
               ),
@@ -496,7 +496,7 @@ class _Bubble extends StatelessWidget {
         constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.72),
         padding: const EdgeInsets.fromLTRB(16, 10, 12, 8),
         decoration: BoxDecoration(
-          color: m.event || m.mine ? const Color(0xFFFFE4E8) : const Color(0xFFF1F3F6),
+          color: m.event || m.mine ? Js.redSoft : const Color(0xFFF1F3F6),
           borderRadius: BorderRadius.circular(4),
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [

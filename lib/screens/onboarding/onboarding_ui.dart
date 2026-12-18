@@ -110,8 +110,8 @@ ThemeData onboardingTheme(ThemeData base) {
       border: AuthField.border(Js.line),
       enabledBorder: AuthField.border(const Color(0xFFD7DBE2)),
       focusedBorder: AuthField.border(Js.red, 1.6),
-      errorBorder: AuthField.border(Colors.red.shade400),
-      focusedErrorBorder: AuthField.border(Colors.red.shade400, 1.6),
+      errorBorder: AuthField.border(Js.red),
+      focusedErrorBorder: AuthField.border(Js.red, 1.6),
     ),
     checkboxTheme: CheckboxThemeData(
       fillColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? Js.red : null),

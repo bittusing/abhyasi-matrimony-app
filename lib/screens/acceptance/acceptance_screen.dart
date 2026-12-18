@@ -164,7 +164,7 @@ class _AcceptanceScreenState extends State<AcceptanceScreen>
                                   _buildActionButton(
                                     icon: Icons.close,
                                     label: 'Decline',
-                                    color: Colors.red,
+                                    color: AppColors.primary,
                                     onTap: () => _handleDecline(profile['id']),
                                   ),
                                 ],

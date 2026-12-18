@@ -77,7 +77,7 @@ class HelpCenterScreen extends StatelessWidget {
               titleSpan: const TextSpan(children: [
                 TextSpan(text: 'About Us'),
                 TextSpan(
-                    text: ' (Version 1.0.2)',
+                    text: ' (Version 1.0.3)',
                     style: TextStyle(fontSize: 13, fontWeight: FontWeight.w400, color: Js.muted)),
               ]),
               subtitleWidget: const Row(children: [

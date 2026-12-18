@@ -4,7 +4,7 @@ description: Abhyasi Matrimony - Matrimony App
 publish_to: 'none'
 
 # version: 1.0.0+2
-version: 1.0.2+5
+version: 1.0.3+6
 
 environment:
   sdk: '>=3.0.0 <4.0.0'
@@ -44,6 +44,9 @@ dependencies:
   change_app_package_name: ^1.5.0
   socket_io_client: ^3.1.6
   crop_your_image: ^2.0.1
+  pdf: ^3.14.0
+  share_plus: ^12.0.2
+  path_provider: ^2.1.7
 
 dev_dependencies:
   flutter_test:
@@ -58,6 +61,8 @@ flutter:
   assets:
     - assets/images/
     - assets/images/brand/
+    # Noto Sans / Noto Serif (SIL Open Font License, OFL.txt): fonts for the biodata PDF, they have the ₹ sign
+    - assets/fonts/pdf/
 
   # Figtree (SIL Open Font License), close to the rounded type of the reference app
   fonts:
@@ -72,6 +77,10 @@ flutter:
           weight: 700
         - asset: assets/fonts/Figtree-800.ttf
           weight: 800
+    # Playfair Display (SIL Open Font License, PlayfairDisplay-OFL.txt): the serif of the AM logo, for the opening animation
+    - family: Playfair
+      fonts:
+        - asset: assets/fonts/PlayfairDisplay-var.ttf
 
 # App icon configuration
 # To generate app icons, use: flutter pub run flutter_launcher_icons

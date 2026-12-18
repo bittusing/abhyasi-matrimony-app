@@ -23,7 +23,7 @@ const _kinds = {
   'spotlight': _Kind('Spotlight', 'Spotlight', 'spotlights', 'Be shown to 5x more matches for 24 hrs',
       Icons.auto_awesome, Js.orange, Js.orangeSoft),
   'superInterest': _Kind('Super Interest', 'Super Interests', 'superInterests',
-      'Stand out to matches and get a faster response', Icons.favorite_rounded, Color(0xFFE5486B), Js.redSoft),
+      'Stand out to matches and get a faster response', Icons.favorite_rounded, Js.red, Js.redSoft),
 };
 
 /// "Other mini packs": small packs bought on their own (Razorpay), used after what the plan gives.
@@ -98,7 +98,7 @@ class _MiniPacksState extends State<MiniPacks> {
         'description': '${p['title']}',
         'order_id': r['orderId'],
         'prefill': {if (m.name.isNotEmpty) 'name': m.name},
-        'theme': {'color': '#C4223C'},
+        'theme': {'color': '#BB0339'},
       });
     } on ApiException catch (e) {
       if (!mounted) return;

@@ -45,7 +45,7 @@ class _PhotoTipsSheet extends StatelessWidget {
               height: 64,
               width: double.infinity,
               decoration: BoxDecoration(
-                color: good ? const Color(0xFFEAF6EE) : const Color(0xFFFDECEE),
+                color: good ? const Color(0xFFEAF6EE) : Js.redSoft,
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Stack(alignment: Alignment.center, children: [
@@ -53,15 +53,13 @@ class _PhotoTipsSheet extends StatelessWidget {
                 Positioned(
                   right: 6,
                   top: 6,
-                  child: Icon(good ? Icons.check_circle : Icons.cancel,
-                      size: 16, color: good ? Js.green : Js.red),
+                  child: Icon(good ? Icons.check_circle : Icons.cancel, size: 16, color: good ? Js.green : Js.red),
                 ),
               ]),
             ),
             const SizedBox(height: 6),
             Text(text,
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 12.5, color: Js.text, height: 1.2)),
+                textAlign: TextAlign.center, style: const TextStyle(fontSize: 12.5, color: Js.text, height: 1.2)),
           ]),
         );
 
@@ -71,7 +69,9 @@ class _PhotoTipsSheet extends StatelessWidget {
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           Center(
             child: Container(
-                width: 40, height: 4, decoration: BoxDecoration(color: Js.line, borderRadius: BorderRadius.circular(2))),
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(color: Js.line, borderRadius: BorderRadius.circular(2))),
           ),
           const SizedBox(height: 16),
           const Text('Add a photo that gets noticed', style: Js.h2),
@@ -90,12 +90,14 @@ class _PhotoTipsSheet extends StatelessWidget {
           const SizedBox(height: 16),
           const Text("Don't", style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Js.red)),
           const SizedBox(height: 8),
-          Row(children: [
+          Row(
+              children: [
             tip(Icons.blur_on, 'Blurred or\ndark', false),
             tip(Icons.groups_outlined, 'Group\nphoto', false),
             tip(Icons.face_6_outlined, 'Side face or\nsunglasses', false),
             tip(Icons.branding_watermark_outlined, 'Watermark\nor text', false),
-          ].expand((w) => [w, const SizedBox(width: 8)]).toList()..removeLast()),
+          ].expand((w) => [w, const SizedBox(width: 8)]).toList()
+                ..removeLast()),
           const SizedBox(height: 12),
           const Text('After choosing, you can zoom and move the photo so it fits the frame.',
               style: TextStyle(fontSize: 12.5, color: Js.muted)),

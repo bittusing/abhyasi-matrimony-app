@@ -93,7 +93,7 @@ class _MemberTabState extends State<MemberTab> {
         'name': 'Abhyasi Matrimony',
         'description': 'Membership: ${plan['planName']}',
         'order_id': r['orderId'],
-        'theme': {'color': '#C4223C'},
+        'theme': {'color': '#BB0339'},
       });
     } on ApiException catch (e) {
       if (mounted) {

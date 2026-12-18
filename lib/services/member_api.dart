@@ -83,6 +83,20 @@ class MemberApi {
     return (json['data'] as Map?)?.cast<String, dynamic>() ?? const {};
   }
 
+  // ---------- Prompts ----------
+
+  /// The fixed questions, how many can be answered, and the member's own answers.
+  Future<PromptsData> prompts() async =>
+      PromptsData.fromJson(await _api.get<Map<String, dynamic>>('personalDetails/prompts'));
+
+  /// Saves up to three answers, `[{q, a}]`, in order. Returns them with their question text.
+  Future<List<Prompt>> savePrompts(List<Prompt> prompts) async {
+    final json = await _api.put<Map<String, dynamic>>('personalDetails/prompts', body: {
+      'prompts': prompts.map((p) => {'q': p.key, 'a': p.answer}).toList()
+    });
+    return Prompt.listFrom(json['prompts']);
+  }
+
   Future<String?> findByProfileId(String number) async {
     final json = await _api.get<Map<String, dynamic>>('auth/searchByProfileID/$number');
     return json['filteredProfile']?['clientID']?.toString();
@@ -344,5 +358,35 @@ class FilterGroup {
                   if (o is Map) FilterOption.fromJson(o.cast())
               ])
         ],
+      );
+}
+
+/// One answered prompt: [key] is the question's code, [question] its text.
+class Prompt {
+  final String key;
+  final String question;
+  final String answer;
+  const Prompt(this.key, this.question, this.answer);
+
+  static List<Prompt> listFrom(dynamic list) => [
+        for (final p in (list as List?)?.whereType<Map>() ?? const <Map>[])
+          Prompt(p['q']?.toString() ?? '', (p['question'] ?? '').toString(), (p['a'] ?? '').toString()),
+      ];
+}
+
+class PromptsData {
+  /// code -> question, in the server's order
+  final Map<String, String> questions;
+  final int max;
+  final List<Prompt> prompts;
+  const PromptsData(this.questions, this.max, this.prompts);
+
+  factory PromptsData.fromJson(Map<String, dynamic> json) => PromptsData(
+        {
+          for (final q in (json['questions'] as List?)?.whereType<Map>() ?? const <Map>[])
+            q['key'].toString(): q['text'].toString(),
+        },
+        (json['max'] as num?)?.toInt() ?? 3,
+        Prompt.listFrom(json['prompts']),
       );
 }

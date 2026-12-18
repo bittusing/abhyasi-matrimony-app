@@ -181,7 +181,7 @@ class ProfileMatchCard extends StatelessWidget {
                           _buildActionButton(
                             icon: Icons.close,
                             label: 'Decline',
-                            color: Colors.red,
+                            color: AppColors.primary,
                             onTap: onDeclineInterest!,
                           ),
                         if (onShortlist != null)

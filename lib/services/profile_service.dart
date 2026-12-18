@@ -356,6 +356,14 @@ class ProfileService {
     return response;
   }
 
+  /// Makes one of the member's photos the profile photo.
+  Future<Map<String, dynamic>> setProfilePic(String photoId) =>
+      _apiClient.post<Map<String, dynamic>>('/profile/setProfilePic/$photoId', body: {});
+
+  /// 'all' or 'interest'.
+  Future<Map<String, dynamic>> setPhotoPrivacy(String value) =>
+      _apiClient.post<Map<String, dynamic>>('/profile/photoPrivacy', body: {'photoPrivacy': value});
+
   // Delete profile picture
   Future<Map<String, dynamic>> deleteProfilePic(String photoId) async {
     final response = await _apiClient.delete<Map<String, dynamic>>(

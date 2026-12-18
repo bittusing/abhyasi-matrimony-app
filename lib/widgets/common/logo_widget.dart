@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../theme/colors.dart';
 
 class LogoWidget extends StatelessWidget {
   final double? height;
@@ -15,7 +16,7 @@ class LogoWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Image.asset(
-      'assets/images/logo.jpeg',
+      'assets/images/brand/am_icon.png',
       height: height,
       width: width,
       fit: fit,
@@ -24,7 +25,7 @@ class LogoWidget extends StatelessWidget {
           height: height ?? 40,
           width: width ?? 40,
           decoration: BoxDecoration(
-            color: Colors.red,
+            color: AppColors.primary,
             borderRadius: BorderRadius.circular(4),
           ),
           child: const Icon(
@@ -37,12 +38,3 @@ class LogoWidget extends StatelessWidget {
     );
   }
 }
-
-
-
-
-
-
-
-
-

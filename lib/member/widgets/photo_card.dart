@@ -1,6 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import '../../models/member_card.dart';
+import '../../theme/js.dart';
 
 /// One round button with its label, as on the cards and the profile page.
 class RoundAction extends StatelessWidget {
@@ -37,8 +38,7 @@ class RoundAction extends StatelessWidget {
           child: Icon(icon, color: iconColor, size: size * 0.45),
         ),
         const SizedBox(height: 6),
-        Text(label,
-            style: TextStyle(color: labelColor, fontSize: 12, fontWeight: FontWeight.w600)),
+        Text(label, style: TextStyle(color: labelColor, fontSize: 12, fontWeight: FontWeight.w600)),
       ]),
     );
   }
@@ -76,8 +76,8 @@ class PhotoCard extends StatelessWidget {
             : (m.gunas ?? 0) >= 18
                 ? 'Kundli Match'
                 : m.isCompatible
-                ? 'Matches your preference'
-                : null;
+                    ? 'Matches your preference'
+                    : null;
     // Paid members: a red-orange frame, as on the reference app. Super interests: gold.
     final framed = goldBorder || m.isPremium;
     return GestureDetector(
@@ -97,7 +97,7 @@ class PhotoCard extends StatelessWidget {
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
                       stops: [0, 0.35, 1],
-                      colors: [Color(0xFFF59E3D), Color(0xFFE8453C), Color(0xFFE0383B)]),
+                      colors: [Color(0xFFE8136F), Color(0xFFA3124A), Color(0xFF8C0E3F)]),
           boxShadow: const [BoxShadow(color: Color(0x22000000), blurRadius: 12, offset: Offset(0, 4))],
         ),
         child: ClipRRect(
@@ -156,7 +156,10 @@ class PhotoCard extends StatelessWidget {
                   color: Colors.black54,
                   child: Text(ribbon,
                       style: const TextStyle(
-                          color: Colors.white, fontSize: 12.5, fontStyle: FontStyle.italic, fontWeight: FontWeight.w600)),
+                          color: Colors.white,
+                          fontSize: 12.5,
+                          fontStyle: FontStyle.italic,
+                          fontWeight: FontWeight.w600)),
                 ),
               ),
             Positioned(
@@ -170,8 +173,7 @@ class PhotoCard extends StatelessWidget {
                     Row(children: [
                       if (m.badgeText != null) ...[_Badge(m.badgeText!), const SizedBox(width: 8)],
                       if (m.activityText != null)
-                        Text(m.activityText!,
-                            style: const TextStyle(color: Colors.white, fontSize: 12.5)),
+                        Text(m.activityText!, style: const TextStyle(color: Colors.white, fontSize: 12.5)),
                     ]),
                     const SizedBox(height: 4),
                     Row(children: [
@@ -204,8 +206,7 @@ class PhotoCard extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
                     color: Colors.white12,
                     child: Text(m.managedByText!,
-                        style: const TextStyle(
-                            color: Colors.white, fontStyle: FontStyle.italic, fontSize: 12.5)),
+                        style: const TextStyle(color: Colors.white, fontStyle: FontStyle.italic, fontSize: 12.5)),
                   ),
                 Padding(padding: const EdgeInsets.fromLTRB(10, 14, 10, 16), child: actions),
               ]),
@@ -219,9 +220,7 @@ class PhotoCard extends StatelessWidget {
   Widget _line(String s) => Padding(
         padding: const EdgeInsets.only(top: 2),
         child: Text(s,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: Colors.white, fontSize: 14.5)),
+            maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 14.5)),
       );
 }
 
@@ -233,11 +232,10 @@ class _Badge extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
         decoration: BoxDecoration(
-          color: text == 'Spotlight' ? const Color(0xFFE0782E) : const Color(0xFFD23B4E),
+          color: text == 'Spotlight' ? const Color(0xFFE0782E) : Js.red,
           borderRadius: BorderRadius.circular(6),
         ),
-        child: Text(text,
-            style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w600)),
+        child: Text(text, style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w600)),
       );
 }
 

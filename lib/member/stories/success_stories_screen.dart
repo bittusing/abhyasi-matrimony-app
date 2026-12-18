@@ -201,10 +201,10 @@ class CouplePainter extends CustomPainter {
   CouplePainter({required this.seed, this.compact = false});
 
   static const _palettes = [
-    [Color(0xFFD7263D), Color(0xFFF46036)],
-    [Color(0xFFB5179E), Color(0xFFF72585)],
-    [Color(0xFF7209B7), Color(0xFFE0245E)],
-    [Color(0xFFC9184A), Color(0xFFFF8FA3)],
+    [Color(0xFFA3124A), Color(0xFFE8136F)],
+    [Color(0xFF6E0A2C), Color(0xFFC2185B)],
+    [Color(0xFF8C0E3F), Color(0xFFF06292)],
+    [Color(0xFF5C0112), Color(0xFFE8136F)],
   ];
 
   @override
@@ -265,7 +265,7 @@ class CouplePainter extends CustomPainter {
       ..quadraticBezierTo(groomX, headY - 22 * scale, groomX + 19 * scale, headY + 4 * scale)
       ..quadraticBezierTo(groomX, headY - 4 * scale, groomX - 19 * scale, headY + 4 * scale)
       ..close();
-    canvas.drawPath(safa, Paint()..color = const Color(0xFFE63946));
+    canvas.drawPath(safa, Paint()..color = const Color(0xFFE8136F));
     canvas.drawCircle(Offset(groomX + 4 * scale, headY - 8 * scale), 3.2 * scale, Paint()..color = const Color(0xFFFFD166));
 
     // bride: lehenga and dupatta
@@ -274,7 +274,7 @@ class CouplePainter extends CustomPainter {
       ..quadraticBezierTo(brideX - 30 * scale, headY + 44 * scale, brideX, headY + 30 * scale)
       ..quadraticBezierTo(brideX + 30 * scale, headY + 44 * scale, brideX + 40 * scale, base)
       ..close();
-    canvas.drawPath(lehenga, Paint()..color = const Color(0xFF9D0208));
+    canvas.drawPath(lehenga, Paint()..color = const Color(0xFF6E0A2C));
     for (var i = 1; i < 4; i++) {
       canvas.drawLine(Offset(brideX - (40 - i * 2) * scale, base - i * 12 * scale),
           Offset(brideX + (40 - i * 2) * scale, base - i * 12 * scale),
@@ -290,8 +290,8 @@ class CouplePainter extends CustomPainter {
       ..quadraticBezierTo(brideX + 14 * scale, headY + 8 * scale, brideX, headY + 2 * scale)
       ..quadraticBezierTo(brideX - 14 * scale, headY + 8 * scale, brideX - 22 * scale, headY + 40 * scale)
       ..close();
-    canvas.drawPath(dupatta, Paint()..color = const Color(0xFFD00000).withValues(alpha: 0.92));
-    canvas.drawCircle(Offset(brideX, headY + 6 * scale), 2 * scale, Paint()..color = const Color(0xFFD00000));
+    canvas.drawPath(dupatta, Paint()..color = const Color(0xFFA3124A).withValues(alpha: 0.92));
+    canvas.drawCircle(Offset(brideX, headY + 6 * scale), 2 * scale, Paint()..color = const Color(0xFFA3124A));
 
     // varmala on both
     final mala = Paint()

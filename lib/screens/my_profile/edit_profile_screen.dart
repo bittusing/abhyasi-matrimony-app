@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -14,6 +15,8 @@ import '../../models/profile_models.dart';
 import '../../member/widgets/photo_flow.dart';
 import '../../member/profile/profile_screen.dart';
 import '../../member/widgets/vibes.dart';
+import '../../member/biodata/biodata_row.dart';
+import '../../member/prompts/prompts_card.dart';
 
 /// My Profile / Edit Profile, laid out like the reference app's own-profile page:
 /// photo with "Add photos", a completion card, then one white card per section with
@@ -25,13 +28,22 @@ class EditProfileScreen extends StatefulWidget {
   State<EditProfileScreen> createState() => _EditProfileScreenState();
 }
 
-// Sizes and colours measured on the reference screens (1px = 1dp at 900px tall).
-const _labelStyle = TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Color(0xFF3A4150), height: 1.3);
-const _valueStyle = TextStyle(fontSize: 15, color: Color(0xFF555B66), height: 1.4);
-const _missingStyle = TextStyle(fontSize: 15, color: Js.red, height: 1.4);
-const _factStyle = TextStyle(fontSize: 14.5, color: Color(0xFF3A4150), height: 1.3);
-const _factMissingStyle = TextStyle(fontSize: 14.5, color: Js.red, height: 1.3);
-const _iconColor = Color(0xFF2E3A4F);
+// Sizes and colours measured on the reference screens (575px shots of a 411dp phone: 1px = 0.715dp).
+const _pageBg = Color(0xFFF0F1F5);
+const _ink = Color(0xFF16181D);
+const _grey = Color(0xFF5E636E);
+const _chipBg = Color(0xFFF0F1F3);
+const _ruleColor = Color(0xFFE8E9ED);
+const _side = 15.0;
+const _titleStyle = TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: _ink, height: 1.2);
+const _rowStyle = TextStyle(fontSize: 16, color: _ink, height: 1.35);
+const _subStyle = TextStyle(fontSize: 14.5, color: _grey, height: 1.35);
+const _missingLabelStyle = TextStyle(fontSize: 16, color: Color(0xFF6B7080), height: 1.4);
+const _cardDecoration = BoxDecoration(
+  color: Colors.white,
+  borderRadius: BorderRadius.all(Radius.circular(18)),
+  boxShadow: [BoxShadow(color: Color(0x0F000000), blurRadius: 10, offset: Offset(0, 2))],
+);
 const _notFilled = 'Not Filled';
 
 /// One value in a row; [missing] values are shown in red and count as empty.
@@ -109,8 +121,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           _error = null;
         });
       }
-      final lookupProvider =
-          Provider.of<LookupProvider>(context, listen: false);
+      final lookupProvider = Provider.of<LookupProvider>(context, listen: false);
       await lookupProvider.loadLookupData();
 
       final response = await _profileService.getUserProfileData();
@@ -138,9 +149,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 final states = await lookupProvider.getStates(countryId);
                 final state = states.firstWhere(
                   (s) => s.value?.toString() == stateId,
-                  orElse: () => states.isNotEmpty
-                      ? states.first
-                      : LookupOption(label: '', value: ''),
+                  orElse: () => states.isNotEmpty ? states.first : LookupOption(label: '', value: ''),
                 );
                 stateLabel = state.label;
 
@@ -150,9 +159,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     final cities = await lookupProvider.getCities(stateId);
                     final city = cities.firstWhere(
                       (c) => c.value?.toString() == cityId,
-                      orElse: () => cities.isNotEmpty
-                          ? cities.first
-                          : LookupOption(label: '', value: ''),
+                      orElse: () => cities.isNotEmpty ? cities.first : LookupOption(label: '', value: ''),
                     );
                     cityLabel = city.label;
                   } catch (_) {
@@ -168,8 +175,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
         // Place of birth is stored as country / state / city ids too.
         final horo = data['horoscope'] as Map<String, dynamic>? ?? {};
-        final birthPlace = await _placeLabel(lookupProvider,
-            horo['countryOfBirth']?.toString(), horo['stateOfBirth']?.toString(), horo['cityOfBirth']?.toString());
+        final birthPlace = await _placeLabel(lookupProvider, horo['countryOfBirth']?.toString(),
+            horo['stateOfBirth']?.toString(), horo['cityOfBirth']?.toString());
 
         if (!mounted) return;
         setState(() {
@@ -249,8 +256,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     });
 
     try {
-      await _profileService.uploadProfileImage(_selectedFile!.path,
-          primary: true);
+      await _profileService.uploadProfileImage(_selectedFile!.path, primary: true);
       if (mounted) {
         jsToast(context, 'Profile picture uploaded successfully!');
         setState(() {
@@ -299,8 +305,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-        title: const Text('Delete Photo',
-            style: TextStyle(fontSize: 19, fontWeight: FontWeight.w600, color: Js.ink)),
+        title: const Text('Delete Photo', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w600, color: Js.ink)),
         content: const Text('Are you sure you want to delete this photo?', style: Js.body),
         actions: [
           TextButton(
@@ -357,9 +362,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     return "$feet' $remainingInches\"";
   }
 
-  static const _months = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
-  ];
+  static const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
   String _formatDate(String? dateString) {
     if (dateString == null || dateString.isEmpty) return '';
@@ -369,6 +372,26 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     } catch (_) {
       return dateString;
     }
+  }
+
+  /// "Aug 18, 1992, 18 hrs:20 mins", like the reference app.
+  String _birthDateTime(String? dob, String? time) {
+    String date = '';
+    if (dob != null && dob.isNotEmpty) {
+      final d = DateTime.tryParse(dob);
+      date = d == null ? dob : '${_months[d.month - 1]} ${d.day}, ${d.year}';
+    }
+    String t = (time ?? '').trim();
+    final m = RegExp(r'^(\d{1,2}):(\d{2})\s*([AaPp][Mm])?').firstMatch(t);
+    if (m != null) {
+      var h = int.parse(m.group(1)!);
+      final ap = m.group(3)?.toLowerCase();
+      if (ap == 'pm' && h < 12) h += 12;
+      if (ap == 'am' && h == 12) h = 0;
+      t = '$h hrs:${m.group(2)} mins';
+    }
+    if (date.isEmpty) return t;
+    return t.isEmpty ? date : '$date, $t';
   }
 
   String _formatIncome(dynamic income) {
@@ -430,8 +453,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     if (value is List) {
       if (value.isEmpty) return _notFilled;
 
-      final lookupProvider =
-          Provider.of<LookupProvider>(context, listen: false);
+      final lookupProvider = Provider.of<LookupProvider>(context, listen: false);
       final labels = value
           .map((item) {
             final label = lookupProvider.getLabelFromValue(lookupKey, item);
@@ -457,9 +479,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   /// A row with one value, "Not Filled" in red when empty.
   _Item _row(String label, dynamic value, {Widget? trailing}) {
     final s = _v(value);
-    return _Item(label, [
-      [s == null ? const _Part(_notFilled, missing: true) : _Part(s)]
-    ], trailing: s == null ? null : trailing);
+    return _Item(
+        label,
+        [
+          [s == null ? const _Part(_notFilled, missing: true) : _Part(s)]
+        ],
+        trailing: s == null ? null : trailing);
   }
 
   /// A value or a red "Name?" prompt, for rows with several values.
@@ -468,37 +493,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     return s == null ? _Part('$missingLabel?', missing: true) : _Part('$prefix$s');
   }
 
-  String? _getProfileImageUrl() {
-    if (_profileData == null) return null;
-    final misc = _profileData!['miscellaneous'] as Map<String, dynamic>?;
-    final profilePic = misc?['profilePic'] as List<dynamic>?;
-    if (profilePic == null || profilePic.isEmpty) return null;
-
-    final primaryPic = profilePic.firstWhere(
-      (pic) => pic['primary'] == true,
-      orElse: () => profilePic.first,
-    ) as Map<String, dynamic>?;
-
-    if (primaryPic == null || primaryPic['id'] == null) return null;
-
-    // Try to get clientID first, then fallback to user id or heartsId
-    final authProvider = Provider.of<AuthProvider>(context, listen: false);
-    final clientId = misc?['clientID']?.toString() ??
-        authProvider.user?.id ??
-        misc?['heartsId']?.toString() ??
-        '';
-    if (clientId.isEmpty) return null;
-
-    return ApiConfig.buildImageUrl(clientId, primaryPic['id'].toString());
-  }
-
   String? _getClientId() {
     if (_profileData == null) return null;
     final misc = _profileData!['miscellaneous'] as Map<String, dynamic>?;
     final authProvider = Provider.of<AuthProvider>(context, listen: false);
-    return misc?['clientID']?.toString() ??
-        authProvider.user?.id ??
-        misc?['heartsId']?.toString();
+    return misc?['clientID']?.toString() ?? authProvider.user?.id ?? misc?['heartsId']?.toString();
   }
 
   // ---------------------------------------------------------------- navigation
@@ -508,8 +507,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   void _scrollTo(GlobalKey key) {
     final ctx = key.currentContext;
     if (ctx == null) return;
-    Scrollable.ensureVisible(ctx,
-        duration: const Duration(milliseconds: 350), curve: Curves.easeOut, alignment: 0.02);
+    Scrollable.ensureVisible(ctx, duration: const Duration(milliseconds: 350), curve: Curves.easeOut, alignment: 0.02);
   }
 
   Future<void> _openEdit(String route) async {
@@ -531,7 +529,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     if (_didDeepLink) return;
     _didDeepLink = true;
     if (_sectionParam() == 'photos') {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _scrollTo(_photosKey));
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _scrollTo(_photosKey);
+      });
     }
   }
 
@@ -555,8 +555,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     final family = _profileData!['family'] as Map<String, dynamic>? ?? {};
     final contact = _profileData!['contact'] as Map<String, dynamic>? ?? {};
     final horoscope = _profileData!['horoscope'] as Map<String, dynamic>? ?? {};
-    final lifestyle =
-        _profileData!['lifeStyleData'] as Map<String, dynamic>? ?? {};
+    final lifestyle = _profileData!['lifeStyleData'] as Map<String, dynamic>? ?? {};
     final misc = _profileData!['miscellaneous'] as Map<String, dynamic>? ?? {};
 
     final name = _v(basic['name']);
@@ -593,11 +592,14 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           facts: facts),
       _Sec('About Me', Icons.person_outline, '/edit-about', _keyFor('about'), [
         _Item(null, [
-          [_v(about['description'] ?? about['aboutYourself']) == null
-              ? const _Part(_notFilled, missing: true)
-              : _Part(_v(about['description'] ?? about['aboutYourself'])!)]
+          [
+            _v(about['description'] ?? about['aboutYourself']) == null
+                ? const _Part(_notFilled, missing: true)
+                : _Part(_v(about['description'] ?? about['aboutYourself'])!)
+          ]
         ]),
-        _row('Profile Managed By', _getLabel(context, 'managedBy', about['managedBy'])),
+        _row('Profile Created by', _getLabel(context, 'managedBy', about['managedBy'])),
+        _row('Language known', _formatArray(lifestyle['languages'], context, 'languages')),
         _row('Body Type', _getLabel(context, 'bodyType', about['bodyType'])),
         _Item('Special Cases', [
           [
@@ -617,9 +619,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         _row('About My Career', career['aboutMyCareer']),
         _row('Employed In', _getLabel(context, 'employed_in', career['employed_in'])),
         _Item('Occupation', [
-          [_v(_getLabel(context, 'occupation', career['occupation'])) == null
-              ? const _Part(_notFilled, missing: true)
-              : _Part(_getLabel(context, 'occupation', career['occupation']))],
+          [
+            _v(_getLabel(context, 'occupation', career['occupation'])) == null
+                ? const _Part(_notFilled, missing: true)
+                : _Part(_getLabel(context, 'occupation', career['occupation']))
+          ],
           [_p(career['organisationName'], 'Organisation Name')],
         ]),
         _row('Interested in settling abroad?', _formatYesNo(career['interestedInSettlingAbroad'])),
@@ -649,17 +653,21 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 family['familyBasedOutOf']),
       ]),
       _Sec('Contact Details', Icons.phone_outlined, '/edit-contact', _keyFor('contact'), [
-        _row('Mobile no.', contact['phoneNumber'],
-            trailing: const Text('VERIFIED',
-                style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: Js.green))),
         _row('Email ID', contact['email']),
-        _row('Alt. Mobile no.', contact['altMobileNumber'] ?? contact['alternateMobileNo']),
         _row('Alternate Email ID', contact['alternateEmail'] ?? contact['alternateEmailId']),
+        _row('Mobile no.', contact['phoneNumber'],
+            trailing: IconButton(
+              tooltip: 'Who can see my number',
+              visualDensity: VisualDensity.compact,
+              onPressed: () => context.push('/privacy-settings'),
+              icon: const Icon(Icons.settings, size: 22, color: Color(0xFF4B5563)),
+            )),
+        _row('Alt. Mobile no', contact['altMobileNumber'] ?? contact['alternateMobileNo']),
         _row('Landline no.', contact['landline']),
       ]),
       _Sec('Horoscope', Icons.auto_awesome_outlined, '/edit-horoscope', _keyFor('horoscope'), [
-        _row('Place of Birth', _birthPlace),
-        _row('Time of Birth', horoscope['timeOfBirth']),
+        _row('City, Country of Birth', _birthPlace),
+        _row('Date & Time of Birth', _birthDateTime(critical['dob']?.toString(), horoscope['timeOfBirth']?.toString())),
         _Item('More About Horoscope', [
           [_p(_getLabel(context, 'rashi', horoscope['rashi']), 'Rashi/Moon Sign', prefix: 'Rashi/Moon Sign - ')],
           [_p(_getLabel(context, 'nakshatra', horoscope['nakshatra']), 'Nakshatra', prefix: 'Nakshatra - ')],
@@ -670,29 +678,30 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       _Sec('Lifestyle', Icons.restaurant_outlined, '/edit-lifestyle', _keyFor('lifestyle'), [
         _Item('Habits', [
           [
-            _p(_getLabel(context, 'dietaryHabits', lifestyle['dietaryHabits']), 'Diet'),
-            _p(_getLabel(context, 'smokingHabits', lifestyle['smokingHabits']), 'Smoking'),
-            _p(_getLabel(context, 'drinkingHabits', lifestyle['drinkingHabits']), 'Drinking'),
+            _p(_getLabel(context, 'dietaryHabits', lifestyle['dietaryHabits']), 'Dietary Habits',
+                prefix: 'Dietary Habits - '),
+            _p(_getLabel(context, 'smokingHabits', lifestyle['smokingHabits']), 'Smoking Habits',
+                prefix: 'Smoking Habits - '),
+            _p(_getLabel(context, 'drinkingHabits', lifestyle['drinkingHabits']), 'Drinking Habits',
+                prefix: 'Drinking Habits - '),
+            _p(_formatYesNo(lifestyle['openToPets']), 'Open to Pets', prefix: 'Open to Pets - '),
           ]
         ]),
         _Item('Assets', [
           [
             _p(_formatYesNo(lifestyle['ownAHouse']), 'Own a house', prefix: 'Own a house - '),
             _p(_formatYesNo(lifestyle['ownACar']), 'Own a car', prefix: 'Own a car - '),
-            _p(_formatYesNo(lifestyle['openToPets']), 'Open to pets', prefix: 'Open to pets - '),
           ]
         ]),
-        _row('Languages known', _formatArray(lifestyle['languages'], context, 'languages')),
-        _row('Hobbies', _formatArray(lifestyle['hobbies'], context, 'hobbies')),
-        _row('Interests', _formatArray(lifestyle['interest'], context, 'interests')),
         _row('Food I cook', lifestyle['foodICook']),
+        _row('Hobbies', _formatArray(lifestyle['hobbies'], context, 'hobbies')),
         _row('Favourite Music', _formatArray(lifestyle['favMusic'], context, 'music')),
-        _row('Favourite Read', lifestyle['favRead']),
         _row('Favourite books', _formatArray(lifestyle['books'], context, 'books')),
         _row('Dress style', _formatArray(lifestyle['dress'], context, 'dressStyle')),
         _row('Sports', _formatArray(lifestyle['sports'], context, 'sports')),
         _row('Favourite Cuisine', _formatArray(lifestyle['cuisine'], context, 'cuisines')),
         _row('Favourite Movies', lifestyle['movies']),
+        _row('Favourite Read', lifestyle['favRead']),
         _row('Favourite TV shows', lifestyle['favTVShow']),
         _row('Vacation Destination', lifestyle['vacayDestination']),
       ]),
@@ -717,176 +726,141 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     );
   }
 
-  Widget _bullet(String text) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 3),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 5,
-            height: 5,
-            margin: const EdgeInsets.only(top: 8, right: 7),
-            decoration: const BoxDecoration(color: Color(0xFFC4C8CF), shape: BoxShape.circle),
-          ),
-          Flexible(
-            child: Text(text, style: const TextStyle(fontSize: 14.5, color: Color(0xFF4A5060), height: 1.35)),
-          ),
-        ],
-      ),
-    );
-  }
+  // ---------------------------------------------------------------- building blocks
 
-  Widget _buildPhotoHeader(String? imageUrl, String gender, List<dynamic> profilePics) {
-    final busy = _uploadingPhotoId != null;
+  /// A white section card: big title, outline pencil, then its rows.
+  Widget _box({
+    Key? key,
+    required String title,
+    VoidCallback? onEdit,
+    Widget? action,
+    required List<Widget> children,
+    EdgeInsets padding = const EdgeInsets.fromLTRB(16, 14, 16, 16),
+  }) {
     return Container(
-      width: double.infinity,
-      color: Colors.white,
-      padding: const EdgeInsets.fromLTRB(16, 34, 16, 20),
+      key: key,
+      margin: const EdgeInsets.fromLTRB(_side, 0, _side, 14),
+      padding: padding,
+      decoration: _cardDecoration,
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SizedBox(
-            width: 130,
-            height: 122,
-            child: Stack(
-              clipBehavior: Clip.none,
-              alignment: Alignment.topCenter,
-              children: [
-                GestureDetector(
-                  onTap: () => setState(() => _uploadModalOpen = true),
-                  child: Container(
-                    width: 118,
-                    height: 118,
-                    decoration: const BoxDecoration(shape: BoxShape.circle, color: Js.greyBg),
-                    child: ClipOval(child: _photoImage(imageUrl, gender, 118)),
-                  ),
-                ),
-                if (profilePics.isNotEmpty)
-                  Positioned(
-                    top: 6,
-                    right: 6,
-                    child: Container(
-                      constraints: const BoxConstraints(minWidth: 22),
-                      height: 22,
-                      padding: const EdgeInsets.symmetric(horizontal: 6),
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: Js.red,
-                        borderRadius: BorderRadius.circular(11),
-                        border: Border.all(color: Colors.white, width: 1.5),
-                      ),
-                      child: Text('${profilePics.length}',
-                          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Colors.white)),
-                    ),
-                  ),
-                Positioned(
-                  bottom: 0,
-                  child: SizedBox(
-                    height: 32,
-                    child: FilledButton(
-                      onPressed: busy ? null : () => _addPhotos(profilePics),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: Js.red,
-                        disabledBackgroundColor: Js.red.withValues(alpha: 0.7),
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(horizontal: 20),
-                        minimumSize: const Size(0, 32),
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                      ),
-                      child: busy
-                          ? const SizedBox(
-                              width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                          : const Text('Add photos',
-                              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Colors.white)),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
-          Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
+          Row(
             children: [
-              _bullet('Profile with photo gives 10 times better response'),
-              _bullet('Add quality photos, your photos are safe with us'),
+              Expanded(child: Text(title, style: _titleStyle)),
+              if (action != null) action,
+              if (onEdit != null)
+                InkResponse(
+                  onTap: onEdit,
+                  radius: 22,
+                  child: const Padding(
+                    padding: EdgeInsets.all(4),
+                    child: Icon(Icons.edit_outlined, size: 24, color: _ink),
+                  ),
+                ),
             ],
           ),
+          const SizedBox(height: 6),
+          ...children,
         ],
       ),
     );
   }
 
-  Widget _buildCompletionCard(int percent, _Sec? firstEmpty, bool needsPhoto) {
-    final done = percent >= 100;
-    return Container(
-      margin: const EdgeInsets.fromLTRB(10, 26, 10, 10),
-      padding: const EdgeInsets.fromLTRB(16, 16, 14, 16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(2),
-        border: Border.all(color: Js.red.withValues(alpha: 0.35)),
-        boxShadow: const [BoxShadow(color: Color(0x14000000), blurRadius: 3, offset: Offset(0, 1))],
-      ),
+  /// An icon and a line of text.
+  Widget _iconRow(IconData icon, String text, {Widget? trailing, int? maxLines}) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(
-            width: 62,
-            height: 62,
-            child: Stack(
-              alignment: Alignment.center,
+          Padding(padding: const EdgeInsets.only(top: 1), child: Icon(icon, size: 22, color: _ink)),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Text(text,
+                maxLines: maxLines, overflow: maxLines == null ? null : TextOverflow.ellipsis, style: _rowStyle),
+          ),
+          if (trailing != null) ...[const SizedBox(width: 8), trailing],
+        ],
+      ),
+    );
+  }
+
+  Widget get _rule => const Divider(height: 1, thickness: 1, color: _ruleColor);
+
+  /// A grey rounded chip with an icon.
+  Widget _chip(IconData icon, String text) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 8, 14, 8),
+      decoration: BoxDecoration(color: _chipBg, borderRadius: BorderRadius.circular(22)),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 19, color: _ink),
+          const SizedBox(width: 7),
+          Flexible(child: Text(text, style: const TextStyle(fontSize: 15, color: _ink))),
+        ],
+      ),
+    );
+  }
+
+  Widget _chips(List<Widget> chips) => Padding(
+        padding: const EdgeInsets.only(top: 8, bottom: 4),
+        child: Wrap(spacing: 8, runSpacing: 8, children: chips),
+      );
+
+  /// Grey list of the empty fields with a red "Add" on the right, as in the reference app.
+  Widget _missingRow(List<String> labels, VoidCallback onAdd, {bool rule = true}) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (rule) ...[const SizedBox(height: 6), _rule],
+        InkWell(
+          onTap: onAdd,
+          child: Padding(
+            padding: const EdgeInsets.only(top: 14, bottom: 2),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                SizedBox(
-                  width: 62,
-                  height: 62,
-                  child: CircularProgressIndicator(
-                    value: percent / 100,
-                    strokeWidth: 5,
-                    color: Js.red,
-                    backgroundColor: const Color(0xFFECEDF1),
-                  ),
-                ),
-                Text('$percent%', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Js.ink)),
+                Expanded(child: Text(labels.join(', '), style: _missingLabelStyle)),
+                const SizedBox(width: 12),
+                const Text('Add', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Js.red)),
               ],
             ),
           ),
+        ),
+      ],
+    );
+  }
+
+  /// A white square with an icon (career and education).
+  Widget _iconTile(IconData icon) => Container(
+        width: 46,
+        height: 46,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(10),
+          boxShadow: const [BoxShadow(color: Color(0x1F000000), blurRadius: 6, offset: Offset(0, 1))],
+        ),
+        child: Icon(icon, size: 22, color: _ink),
+      );
+
+  Widget _tileRow(IconData icon, String title, String? subtitle) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        children: [
+          _iconTile(icon),
           const SizedBox(width: 18),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  done
-                      ? 'Your profile is complete. Great job!'
-                      : 'Add a few more details to make your profile rich!',
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Color(0xFF2E3442), height: 1.3),
-                ),
-                if (!done) ...[
-                  const SizedBox(height: 8),
-                  InkWell(
-                    onTap: () {
-                      if (firstEmpty != null) {
-                        _scrollTo(firstEmpty.key);
-                      } else if (needsPhoto) {
-                        _scrollTo(_photosKey);
-                      }
-                    },
-                    child: const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 4),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text('Complete your profile',
-                              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Js.red)),
-                          SizedBox(width: 14),
-                          Icon(Icons.arrow_forward, size: 18, color: Js.red),
-                        ],
-                      ),
-                    ),
-                  ),
+                Text(title,
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: _ink, height: 1.3)),
+                if (subtitle != null) ...[
+                  const SizedBox(height: 2),
+                  Text(subtitle, style: const TextStyle(fontSize: 14.5, color: _grey, height: 1.3)),
                 ],
               ],
             ),
@@ -896,112 +870,724 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     );
   }
 
-  Widget _card({
-    Key? key,
-    required String title,
-    required IconData icon,
-    required Widget body,
-    required VoidCallback? onAction,
-    IconData actionIcon = Icons.edit_square,
-    String? actionTooltip,
-  }) {
-    return Container(
-      key: key,
-      width: double.infinity,
-      margin: const EdgeInsets.fromLTRB(10, 0, 10, 10),
-      padding: const EdgeInsets.fromLTRB(14, 10, 4, 4),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(4),
-        boxShadow: const [BoxShadow(color: Color(0x22000000), blurRadius: 3, offset: Offset(0, 1))],
-      ),
-      child: Column(
+  /// Rows with a thin rule after every second one (the reference app's grouping).
+  List<Widget> _grouped(List<Widget> rows) => [
+        for (var i = 0; i < rows.length; i++) ...[
+          rows[i],
+          if (i.isEven && i < rows.length - 1) _rule,
+        ],
+      ];
+
+  // ---------------------------------------------------------------- small formatters
+
+  static const _fullMonths = [
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December'
+  ];
+
+  String? _longDate(dynamic value) {
+    final d = value is DateTime ? value : DateTime.tryParse('${value ?? ''}');
+    if (d == null) return null;
+    final l = d.toLocal();
+    return '${l.day} ${_fullMonths[l.month - 1]}, ${l.year}';
+  }
+
+  /// Label of a code, or null when it is empty.
+  String? _l(String key, dynamic value, [String? fallbackKey]) => _v(_getLabel(context, key, value, fallbackKey));
+
+  String? _rupees(dynamic income) {
+    final s = _v(_formatIncome(income));
+    return s?.replaceAll('Rs. ', '₹').replaceAll('Lakh', 'Lacs');
+  }
+
+  String? _heightText(dynamic height) {
+    final inches = int.tryParse('${height ?? ''}') ?? 0;
+    if (inches <= 0) return null;
+    return '${_formatHeight(height)} (${(inches * 0.0254).toStringAsFixed(2)} mts)';
+  }
+
+  List<String> _list(dynamic value, String lookupKey) {
+    if (value is! List) return const [];
+    final lookup = Provider.of<LookupProvider>(context, listen: false);
+    return [
+      for (final item in value)
+        if (_v(lookup.getLabelFromValue(lookupKey, item) ?? item) != null)
+          '${lookup.getLabelFromValue(lookupKey, item) ?? item}'
+    ];
+  }
+
+  String _andJoin(List<String> items) =>
+      items.length <= 1 ? items.join() : '${items.sublist(0, items.length - 1).join(', ')} and ${items.last}';
+
+  bool _yes(dynamic value) => _formatYesNo(value) == 'Yes';
+  bool _no(dynamic value) => _formatYesNo(value) == 'No';
+
+  // ---------------------------------------------------------------- sections, as in the reference app
+
+  Map<String, dynamic> _part(String name) => _profileData?[name] as Map<String, dynamic>? ?? const {};
+
+  Widget _header(String name, String profileId) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(_side + 6, 2, _side - 2, 18),
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Icon(icon, size: 22, color: _iconColor),
-              const SizedBox(width: 17),
-              Expanded(
-                child: Text(title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w500, color: Js.ink)),
-              ),
-              IconButton(
-                tooltip: actionTooltip ?? 'Edit $title',
-                onPressed: onAction,
-                icon: Icon(actionIcon, size: 26, color: const Color(0xFF4B5563)),
-              ),
-            ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(name, style: const TextStyle(fontSize: 27, fontWeight: FontWeight.w700, color: _ink, height: 1.2)),
+                const SizedBox(height: 4),
+                InkWell(
+                  onTap: () async {
+                    await Clipboard.setData(ClipboardData(text: profileId));
+                    if (mounted) jsToast(context, 'Profile ID copied');
+                  },
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text('ID - $profileId', style: const TextStyle(fontSize: 14, color: _grey)),
+                      const SizedBox(width: 6),
+                      const Icon(Icons.copy_outlined, size: 15, color: _grey),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: 4),
-          Padding(padding: const EdgeInsets.only(right: 10), child: body),
+          IconButton(
+            tooltip: 'Edit basic details',
+            onPressed: () => _openEdit('/edit-profile-basic'),
+            icon: const Icon(Icons.edit_outlined, size: 25, color: _ink),
+          ),
         ],
       ),
     );
   }
 
-  Widget _line(List<_Part> parts, {TextStyle value = _valueStyle, TextStyle missing = _missingStyle}) {
-    final spans = <TextSpan>[];
-    for (var i = 0; i < parts.length; i++) {
-      if (i > 0) spans.add(TextSpan(text: ', ', style: value));
-      spans.add(TextSpan(text: parts[i].text, style: parts[i].missing ? missing : value));
-    }
-    return Text.rich(TextSpan(children: spans));
+  Widget _aboutCard() {
+    final about = _part('about');
+    final text = _v(about['description'] ?? about['aboutYourself']);
+    return _box(
+      key: _keyFor('about'),
+      title: 'About Me',
+      onEdit: () => _openEdit('/edit-about'),
+      children: [
+        if (text == null)
+          _missingRow(const ['Write a few lines about yourself'], () => _openEdit('/edit-about'), rule: false)
+        else
+          Padding(padding: const EdgeInsets.only(top: 4), child: _quote('"$text"')),
+      ],
+    );
   }
 
-  Widget _sectionBody(_Sec sec) {
-    if (sec.facts.isNotEmpty) {
-      final rows = <Widget>[];
-      for (var i = 0; i < sec.facts.length; i += 2) {
-        final right = i + 1 < sec.facts.length ? sec.facts[i + 1] : null;
-        rows.add(Padding(
-          padding: const EdgeInsets.only(bottom: 4),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(child: _line([sec.facts[i]], value: _factStyle, missing: _factMissingStyle)),
-              const SizedBox(width: 12),
-              Expanded(
-                  child: right == null
-                      ? const SizedBox.shrink()
-                      : _line([right], value: _factStyle, missing: _factMissingStyle)),
-            ],
-          ),
-        ));
+  bool _aboutOpen = false;
+
+  /// Italic bio cut after three lines with "... View More".
+  Widget _quote(String text) {
+    const style = TextStyle(fontSize: 17, fontStyle: FontStyle.italic, color: _ink, height: 1.55);
+    const more = TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: _ink, height: 1.55);
+    return LayoutBuilder(builder: (context, c) {
+      if (_aboutOpen) {
+        return GestureDetector(
+          onTap: () => setState(() => _aboutOpen = false),
+          child: Text(text, style: style),
+        );
       }
-      return Padding(
-        padding: const EdgeInsets.only(bottom: 14),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: rows),
+      bool fits(String s, {bool tail = true}) {
+        final tp = TextPainter(
+          text: TextSpan(
+              children: [TextSpan(text: s, style: style), if (tail) const TextSpan(text: ' View More', style: more)]),
+          maxLines: 3,
+          textDirection: TextDirection.ltr,
+        )..layout(maxWidth: c.maxWidth);
+        return !tp.didExceedMaxLines;
+      }
+
+      if (fits(text, tail: false)) return Text(text, style: style);
+      var lo = 0, hi = text.length;
+      while (lo < hi) {
+        final mid = (lo + hi + 1) ~/ 2;
+        if (fits('${text.substring(0, mid).trimRight()} ...')) {
+          lo = mid;
+        } else {
+          hi = mid - 1;
+        }
+      }
+      return GestureDetector(
+        onTap: () => setState(() => _aboutOpen = true),
+        child: Text.rich(TextSpan(children: [
+          TextSpan(text: '${text.substring(0, lo).trimRight()} ...', style: style),
+          const TextSpan(text: ' View More', style: more),
+        ])),
       );
+    });
+  }
+
+  Widget _basicCard() {
+    final basic = _part('basic');
+    final critical = _part('critical');
+    final about = _part('about');
+    final family = _part('family');
+    final life = _part('lifeStyleData');
+    final misc = _part('miscellaneous');
+
+    final managed = _l('managedBy', about['managedBy']);
+    final height = _heightText(basic['height']);
+    final body = _l('bodyType', about['bodyType']);
+    final place = [
+      _v(_cityLabel) ?? _l('city', basic['city'] ?? misc['city']),
+      _v(_stateLabel) ?? _l('state', basic['state'] ?? misc['state']),
+      _v(_countryLabel) ?? _l('country', basic['country'] ?? misc['country']),
+    ].whereType<String>().toList();
+    final gothra = _v(family['gothra']);
+    final faith = [
+      _l('religion', basic['religion']),
+      _l('casts', basic['cast']),
+      if (gothra != null) '$gothra gotra',
+    ].whereType<String>().toList();
+    final tongue = _l('motherTongue', basic['motherTongue']);
+    final also = _list(life['languages'], 'languages').where((l) => l != tongue).toList();
+    final income = _rupees(basic['income']);
+    final thal = _l('thalassemia', about['thalassemia']);
+    final hiv = _v(_formatYesNo(about['hivPositive']));
+    final challenged = _l('disability', about['disability']);
+    final marital = _l('maritalStatus', critical['maritalStatus']);
+    final dob = _longDate(critical['dob']);
+
+    final rows = <Widget>[
+      if (managed != null) _iconRow(Icons.person_outline, 'Profile managed by $managed'),
+      if (height != null) _iconRow(Icons.straighten, 'Height $height${body == null ? '' : ' • $body build'}'),
+      if (place.isNotEmpty) _iconRow(Icons.location_on_outlined, 'Lives in ${place.join(', ')}'),
+      if (faith.isNotEmpty) _iconRow(Icons.menu_book_outlined, faith.join('  •  ')),
+      if (tongue != null)
+        _iconRow(Icons.translate, 'Mother tongue is $tongue${also.isEmpty ? '' : '  •  Also knows ${_andJoin(also)}'}'),
+      if (income != null) _iconRow(Icons.account_balance_wallet_outlined, 'Earns $income per annum'),
+      if (thal != null || hiv != null)
+        _iconRow(
+            Icons.monitor_heart_outlined,
+            [
+              if (challenged != null && challenged.toLowerCase() != 'none') 'Challenged - $challenged',
+              if (thal != null) 'Thalassemia - $thal',
+              if (hiv != null) 'HIV+ - $hiv',
+            ].join(' | ')),
+    ];
+
+    final diet = _l('dietaryHabits', life['dietaryHabits']);
+    String? habit(dynamic v, String never, String verb) {
+      final s = _v(v)?.toLowerCase();
+      if (s == null) return null;
+      if (s == 'never' || s == 'no' || s == 'n') return never;
+      return '$verb ${_l(verb == 'Drinks' ? 'drinkingHabits' : 'smokingHabits', v)?.toLowerCase() ?? s}';
     }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+
+    final drink = habit(life['drinkingHabits'], "Doesn't drink", 'Drinks');
+    final smoke = habit(life['smokingHabits'], "Doesn't smoke", 'Smokes');
+
+    final missing = <String>[
+      if (managed == null) 'Profile managed by',
+      if (height == null) 'Height',
+      if (body == null) 'Body type',
+      if (place.isEmpty) 'City',
+      if (tongue == null) 'Mother tongue',
+      if (income == null) 'Income',
+      if (diet == null) 'Diet',
+      if (drink == null) 'Drinking',
+      if (smoke == null) 'Smoking',
+      if (_v(life['openToPets']) == null) 'Open to Pets',
+    ];
+    String routeFor(String first) =>
+        const {
+          'Profile managed by': '/edit-about',
+          'Body type': '/edit-about',
+          'Diet': '/edit-lifestyle',
+          'Drinking': '/edit-lifestyle',
+          'Smoking': '/edit-lifestyle',
+          'Open to Pets': '/edit-lifestyle',
+        }[first] ??
+        '/edit-profile-basic';
+
+    return _box(
+      key: _keyFor('basic'),
+      title: 'Basic Details',
+      onEdit: () => _openEdit('/edit-profile-basic'),
       children: [
-        for (final item in sec.items)
+        ..._grouped(rows),
+        if (diet != null || drink != null || smoke != null || _yes(life['openToPets']))
+          _chips([
+            if (diet != null) _chip(Icons.eco_outlined, diet),
+            if (drink != null) _chip(Icons.wine_bar_outlined, drink),
+            if (smoke != null) _chip(Icons.smoke_free, smoke),
+            if (_yes(life['openToPets'])) _chip(Icons.pets_outlined, 'Open to pets'),
+          ]),
+        if (marital != null || dob != null) const SizedBox(height: 6),
+        if (marital != null) _iconRow(Icons.diamond_outlined, marital),
+        if (dob != null) _iconRow(Icons.cake_outlined, dob),
+        if (missing.isNotEmpty) _missingRow(missing, () => _openEdit(routeFor(missing.first))),
+      ],
+    );
+  }
+
+  Widget _careerCard() {
+    final career = _part('career');
+    final occupation = _l('occupation', career['occupation']);
+    final org = _v(career['organisationName']);
+    final sector = _l('employed_in', career['employed_in']);
+    final aboutCareer = _v(career['aboutMyCareer']);
+    final abroad = career['interestedInSettlingAbroad'];
+    final missing = <String>[
+      if (occupation == null) 'Occupation',
+      if (org == null) 'Organisation Name',
+      if (sector == null) 'Employed In',
+      if (aboutCareer == null) 'About My Career',
+      if (_v(abroad) == null) 'Settling abroad',
+    ];
+    final sub = [org, sector].whereType<String>().join(' | ');
+    return _box(
+      key: _keyFor('career'),
+      title: 'Career',
+      onEdit: () => _openEdit('/edit-career'),
+      children: [
+        if (occupation != null || sub.isNotEmpty)
+          _tileRow(Icons.work_outline, occupation ?? sector ?? 'Career', sub.isEmpty ? null : sub),
+        if (aboutCareer != null)
           Padding(
-            padding: const EdgeInsets.only(bottom: 18),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (item.label != null) ...[
-                        Text(item.label!, style: _labelStyle),
-                        const SizedBox(height: 4),
-                      ],
-                      for (final l in item.lines) _line(l),
-                    ],
+            padding: const EdgeInsets.only(top: 4, bottom: 6),
+            child: Text(aboutCareer, maxLines: 3, overflow: TextOverflow.ellipsis, style: _subStyle),
+          ),
+        if (_yes(abroad) || _no(abroad)) ...[
+          const SizedBox(height: 6),
+          _rule,
+          _chips([
+            _chip(Icons.push_pin_outlined,
+                _yes(abroad) ? 'Interested in settling abroad' : 'Interested in settling in India'),
+          ]),
+        ],
+        if (missing.isNotEmpty)
+          _missingRow(missing, () => _openEdit('/edit-career'), rule: occupation != null || _v(abroad) != null),
+      ],
+    );
+  }
+
+  Widget _educationCard() {
+    final edu = _part('education');
+    final degree = _l('qualification', edu['qualification']);
+    final ug = _v(edu['otherUGDegree']);
+    final school = _v(edu['school']);
+    final aboutEdu = _v(edu['aboutEducation']);
+    final missing = <String>[
+      if (degree == null) 'Highest Degree',
+      if (ug == null) 'Under Graduation',
+      if (school == null) 'School',
+      if (aboutEdu == null) 'About My Education',
+    ];
+    return _box(
+      key: _keyFor('education'),
+      title: 'Education',
+      onEdit: () => _openEdit('/edit-education'),
+      children: [
+        if (degree != null) _tileRow(Icons.school_outlined, degree, ug),
+        if (school != null) _tileRow(Icons.account_balance_outlined, school, 'School'),
+        if (aboutEdu != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 4, bottom: 6),
+            child: Text(aboutEdu, maxLines: 3, overflow: TextOverflow.ellipsis, style: _subStyle),
+          ),
+        if (missing.isNotEmpty)
+          _missingRow(missing, () => _openEdit('/edit-education'), rule: degree != null || school != null),
+      ],
+    );
+  }
+
+  String? _siblings(Map<String, dynamic> family) {
+    final b = int.tryParse('${family['brothers'] ?? ''}');
+    final s = int.tryParse('${family['sisters'] ?? ''}');
+    if (b == null && s == null) return null;
+    String one(int? n, dynamic married, String word) {
+      if (n == null || n == 0) return '';
+      final m = int.tryParse('${married ?? ''}') ?? 0;
+      return '$n $word${n == 1 ? '' : 's'}${m > 0 ? ' ($m Married)' : ''}';
+    }
+
+    final parts = [one(b, family['marriedBrothers'], 'Brother'), one(s, family['marriedSisters'], 'Sister')]
+        .where((p) => p.isNotEmpty)
+        .toList();
+    return parts.isEmpty ? 'No siblings' : parts.join(', ');
+  }
+
+  Widget _familyCard() {
+    final family = _part('family');
+    final misc = _part('miscellaneous');
+    final lookup = Provider.of<LookupProvider>(context, listen: false);
+    final basedOut =
+        _v(lookup.getCountryLabel(family['familyBasedOutOf'] ?? misc['country']) ?? family['familyBasedOutOf']);
+    final income = _rupees(family['familyIncome']);
+    final kind = [
+      _l('familyType', family['familyType']),
+      _l('familyValues', family['familyValues']),
+      _l('familyStatus', family['familyStatus']),
+    ].whereType<String>().toList();
+    final mother = _l('mothersOccupation', family['motherOccupation'], 'occupation');
+    final father = _l('fathersOccupation', family['fatherOccupation'], 'occupation');
+    final siblings = _siblings(family);
+    final aboutFamily = _v(family['aboutMyFamily'] ?? family['aboutFamily']);
+    final missing = <String>[
+      if (basedOut == null) 'Family based out of',
+      if (income == null) 'Family Income',
+      if (_l('familyType', family['familyType']) == null) 'Family Type',
+      if (_l('familyValues', family['familyValues']) == null) 'Family Values',
+      if (_l('familyStatus', family['familyStatus']) == null) 'Family Status',
+      if (mother == null) "Mother's Occupation",
+      if (father == null) "Father's Occupation",
+      if (siblings == null) 'Siblings',
+      if (_v(family['gothra']) == null) 'Gothra',
+      if (_v(family['livingWithParents']) == null) 'Living with parents',
+      if (aboutFamily == null) 'About My Family',
+    ];
+    final people = [
+      if (mother != null) ('Mother', mother),
+      if (father != null) ('Father', father),
+      if (siblings != null) ('Siblings', siblings),
+    ];
+    return _box(
+      key: _keyFor('family'),
+      title: 'Family',
+      onEdit: () => _openEdit('/edit-family'),
+      children: [
+        if (basedOut != null) _iconRow(Icons.location_on_outlined, 'Based out of $basedOut'),
+        if (income != null) _iconRow(Icons.account_balance_wallet_outlined, 'Household income - $income p.a'),
+        if (kind.isNotEmpty) _iconRow(Icons.diversity_3_outlined, kind.join('  •  ')),
+        if (aboutFamily != null) _iconRow(Icons.notes_outlined, aboutFamily, maxLines: 3),
+        if (people.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          for (var i = 0; i < people.length; i++)
+            _timelineEntry(people[i].$1, people[i].$2, last: i == people.length - 1),
+        ],
+        if (_yes(family['livingWithParents'])) _chips([_chip(Icons.push_pin_outlined, 'Living with parents')]),
+        if (missing.isNotEmpty) _missingRow(missing, () => _openEdit('/edit-family')),
+      ],
+    );
+  }
+
+  Widget _timelineEntry(String tag, String value, {required bool last}) {
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(width: 26, child: CustomPaint(painter: _TimelinePainter(last: last))),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Container(
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(14),
+                boxShadow: const [BoxShadow(color: Color(0x14000000), blurRadius: 8, offset: Offset(0, 1))],
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                    decoration: BoxDecoration(color: _chipBg, borderRadius: BorderRadius.circular(12)),
+                    child: Text(tag, style: const TextStyle(fontSize: 13, color: _grey)),
                   ),
-                ),
-                if (item.trailing != null) ...[const SizedBox(width: 10), item.trailing!],
+                  const SizedBox(height: 6),
+                  Text(value, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600, color: _ink)),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _contactCard() {
+    final contact = _part('contact');
+    final phone = _v(contact['phoneNumber']);
+    final email = _v(contact['email']);
+    final altPhone = _v(contact['altMobileNumber'] ?? contact['alternateMobileNo']);
+    final altEmail = _v(contact['alternateEmail'] ?? contact['alternateEmailId']);
+    final landline = _v(contact['landline']);
+    final rows = <Widget>[
+      if (phone != null)
+        _iconRow(Icons.phone_outlined, phone.startsWith('+') || phone.length != 10 ? phone : '+91 $phone'),
+      if (email != null) _iconRow(Icons.mail_outline, email),
+      if (altPhone != null) _iconRow(Icons.phone_android_outlined, altPhone),
+      if (altEmail != null) _iconRow(Icons.alternate_email, altEmail),
+      if (landline != null) _iconRow(Icons.call_outlined, landline),
+    ];
+    final missing = <String>[
+      if (altPhone == null) 'Alternate Mobile no.',
+      if (altEmail == null) 'Alternate Email ID',
+      if (landline == null) 'Landline no.',
+    ];
+    return _box(
+      key: _keyFor('contact'),
+      title: 'Contact Details',
+      onEdit: () => _openEdit('/edit-contact'),
+      children: [
+        for (var i = 0; i < rows.length; i++) ...[if (i > 0) _rule, rows[i]],
+        if (missing.isNotEmpty) _missingRow(missing, () => _openEdit('/edit-contact'), rule: rows.isNotEmpty),
+      ],
+    );
+  }
+
+  Widget _horoscopeCard() {
+    final horo = _part('horoscope');
+    final critical = _part('critical');
+    final manglik = _l('manglik', horo['manglik']);
+    final dob = _longDate(critical['dob']);
+    final time = _v(horo['timeOfBirth']);
+    final rashi = _l('rashi', horo['rashi']) ?? _l('horoscopes', horo['horoscope']);
+    final nakshatra = _l('nakshatra', horo['nakshatra']);
+    final stars = [if (rashi != null) 'Rashi - $rashi', if (nakshatra != null) 'Nakshatra - $nakshatra'];
+    final rows = <Widget>[
+      if (manglik != null) _iconRow(Icons.auto_awesome_outlined, manglik),
+      if (dob != null) _iconRow(Icons.cake_outlined, time == null ? dob : '$dob, $time'),
+      if (_v(_birthPlace) != null) _iconRow(Icons.location_on_outlined, 'Born in $_birthPlace'),
+      if (stars.isNotEmpty) _iconRow(Icons.nightlight_outlined, stars.join('  •  ')),
+    ];
+    final missing = <String>[
+      if (manglik == null) 'Manglik',
+      if (time == null) 'Time of Birth',
+      if (_v(_birthPlace) == null) 'Place of Birth',
+      if (rashi == null) 'Rashi',
+      if (nakshatra == null) 'Nakshatra',
+    ];
+    return _box(
+      key: _keyFor('horoscope'),
+      title: 'Horoscope',
+      onEdit: () => _openEdit('/edit-horoscope'),
+      children: [
+        for (var i = 0; i < rows.length; i++) ...[if (i > 0) _rule, rows[i]],
+        if (missing.isNotEmpty) _missingRow(missing, () => _openEdit('/edit-horoscope'), rule: rows.isNotEmpty),
+      ],
+    );
+  }
+
+  /// Dark banner that leads to Kundli Milan.
+  Widget _horoscopeBanner() {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(_side, 0, _side, 14),
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF303030), Color(0xFF4A2E1A), Color(0xFF7E4413)],
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(18, 18, 8, 18),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Match horoscope & check your compatibility with your guna match results',
+                      style: TextStyle(fontSize: 15.5, color: Colors.white, height: 1.35)),
+                  const SizedBox(height: 14),
+                  OutlinedButton(
+                    onPressed: () => context.push('/astrology'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.white,
+                      side: const BorderSide(color: Colors.white, width: 1.2),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child:
+                        const Text('+ Create horoscope', style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w500)),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 120, height: 120, child: CustomPaint(painter: _ZodiacPainter())),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _assetsCard() {
+    final life = _part('lifeStyleData');
+    final house = life['ownAHouse'];
+    final car = life['ownACar'];
+    Widget tile(IconData icon, String text) => Expanded(
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(16, 16, 12, 18),
+            decoration: BoxDecoration(color: _chipBg, borderRadius: BorderRadius.circular(16)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(icon, size: 28, color: _grey),
+                const SizedBox(height: 14),
+                Text(text, style: const TextStyle(fontSize: 16, color: _ink)),
               ],
             ),
           ),
+        );
+    final tiles = [
+      if (_yes(house)) tile(Icons.house_outlined, 'Owns a house'),
+      if (_yes(car)) tile(Icons.directions_car_outlined, 'Owns a car'),
+    ];
+    final missing = [if (_v(house) == null) 'Own a house', if (_v(car) == null) 'Own a car'];
+    return _box(
+      title: 'Assets',
+      onEdit: () => _openEdit('/edit-lifestyle'),
+      children: [
+        const SizedBox(height: 4),
+        if (tiles.isNotEmpty)
+          Row(children: [
+            for (var i = 0; i < tiles.length; i++) ...[if (i > 0) const SizedBox(width: 12), tiles[i]]
+          ])
+        else if (missing.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 6),
+            child: Text("Doesn't own a house or a car", style: _rowStyle),
+          ),
+        if (missing.isNotEmpty) _missingRow(missing, () => _openEdit('/edit-lifestyle'), rule: tiles.isNotEmpty),
       ],
+    );
+  }
+
+  /// Our lifestyle fields that the reference page has no card for.
+  Widget _lifestyleCard() {
+    final life = _part('lifeStyleData');
+    String? text(dynamic v) => _v(v);
+    String? list(dynamic v, String key) {
+      final l = _list(v, key);
+      return l.isEmpty ? (v is String ? _v(v) : null) : l.join(', ');
+    }
+
+    final fields = <(String, String?)>[
+      ('Hobbies', list(life['hobbies'], 'hobbies')),
+      ('Food I cook', text(life['foodICook'])),
+      ('Favourite Music', list(life['favMusic'], 'music')),
+      ('Favourite books', list(life['books'], 'books')),
+      ('Dress style', list(life['dress'], 'dressStyle')),
+      ('Sports', list(life['sports'], 'sports')),
+      ('Favourite Cuisine', list(life['cuisine'], 'cuisines')),
+      ('Favourite Movies', text(life['movies'])),
+      ('Favourite Read', text(life['favRead'])),
+      ('Favourite TV shows', text(life['favTVShow'])),
+      ('Vacation Destination', text(life['vacayDestination'])),
+    ];
+    final filled = fields.where((f) => f.$2 != null).toList();
+    final missing = [
+      for (final f in fields)
+        if (f.$2 == null) f.$1
+    ];
+    return _box(
+      key: _keyFor('lifestyle'),
+      title: 'Lifestyle',
+      onEdit: () => _openEdit('/edit-lifestyle'),
+      children: [
+        for (var i = 0; i < filled.length; i++) ...[
+          if (i > 0) _rule,
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(filled[i].$1, style: const TextStyle(fontSize: 13.5, color: _grey)),
+                const SizedBox(height: 3),
+                Text(filled[i].$2!, style: _rowStyle),
+              ],
+            ),
+          ),
+        ],
+        if (missing.isNotEmpty) _missingRow(missing, () => _openEdit('/edit-lifestyle'), rule: filled.isNotEmpty),
+      ],
+    );
+  }
+
+  Widget _biodataCard() {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(_side, 0, _side, 18),
+      padding: const EdgeInsets.fromLTRB(16, 10, 10, 16),
+      decoration: _cardDecoration,
+      child: BiodataRow(onChangePhoto: (_) async => _scrollTo(_photosKey)),
+    );
+  }
+
+  /// Pale pink strip at the end with the completion ring.
+  Widget _completionFooter(int percent, _Sec? firstEmpty, bool needsPhoto) {
+    if (percent >= 100) return const SizedBox(height: 10);
+    return Container(
+      color: const Color(0xFFFFF5F6),
+      padding: const EdgeInsets.fromLTRB(_side - 2, 18, _side - 2, 24),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(16, 16, 14, 16),
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 66,
+              height: 66,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  SizedBox(
+                    width: 66,
+                    height: 66,
+                    child: CircularProgressIndicator(
+                      value: percent / 100,
+                      strokeWidth: 4,
+                      color: Js.red,
+                      backgroundColor: const Color(0xFFE9EAEE),
+                    ),
+                  ),
+                  Text('$percent%', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: _ink)),
+                ],
+              ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Add more details to ensure you attract the right matches',
+                      style: TextStyle(fontSize: 15.5, color: _ink, height: 1.35)),
+                  const SizedBox(height: 6),
+                  InkWell(
+                    onTap: () =>
+                        needsPhoto ? _scrollTo(_photosKey) : (firstEmpty == null ? null : _scrollTo(firstEmpty.key)),
+                    child: const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 4),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text('Complete your profile',
+                              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Js.red)),
+                          SizedBox(width: 12),
+                          Icon(Icons.arrow_forward, size: 18, color: Js.red),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -1026,86 +1612,411 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     final vibes = vibesFrom(_vibeKeys);
     if (vibes.isEmpty) {
       return Container(
-        margin: const EdgeInsets.fromLTRB(10, 0, 10, 10),
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(6),
-          gradient: const LinearGradient(colors: [Color(0xFFFDE6EA), Color(0xFFEDE7FB)]),
-        ),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text("What's your vibe?", style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700, color: Js.ink)),
-          const SizedBox(height: 4),
-          const Text('Add interests to show your personality and start better conversations.',
-              style: TextStyle(fontSize: 14, color: Color(0xFF4B5160), height: 1.35)),
-          const SizedBox(height: 12),
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            for (final k in const ['meditation', 'cooking', 'trekking', 'reading']) VibeChip(vibeFor(k)!),
-          ]),
-          const SizedBox(height: 10),
-          TextButton(
-            onPressed: _pickVibes,
-            style: TextButton.styleFrom(padding: EdgeInsets.zero, foregroundColor: Js.red),
-            child: const Row(mainAxisSize: MainAxisSize.min, children: [
-              Text('Pick your interests', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
-              SizedBox(width: 8),
-              Icon(Icons.arrow_forward, size: 18),
-            ]),
+        margin: const EdgeInsets.fromLTRB(_side, 0, _side, 14),
+        clipBehavior: Clip.antiAlias,
+        decoration: _cardDecoration,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFFEDE3FB), Colors.white, Color(0xFFFDE9E3)],
+              stops: [0, 0.55, 1],
+            ),
           ),
-        ]),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final k in const ['meditation', 'cooking', 'trekking', 'reading']) VibeChip(vibeFor(k)!),
+            ]),
+            const SizedBox(height: 14),
+            const Text.rich(
+                TextSpan(children: [
+                  TextSpan(text: "What's your "),
+                  TextSpan(text: 'vibe', style: TextStyle(fontStyle: FontStyle.italic)),
+                  TextSpan(text: '?'),
+                ]),
+                style: TextStyle(fontSize: 13.5, color: _ink)),
+            const SizedBox(height: 4),
+            const Text('Your interests say a lot about you - add yours & let the right person notice',
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: _ink, height: 1.35)),
+            const SizedBox(height: 14),
+            FilledButton(
+              onPressed: _pickVibes,
+              style: FilledButton.styleFrom(
+                backgroundColor: Js.red,
+                foregroundColor: Colors.white,
+                shape: const StadiumBorder(),
+                padding: const EdgeInsets.fromLTRB(20, 10, 16, 10),
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                Text('Pick your interests', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                SizedBox(width: 6),
+                Icon(Icons.arrow_forward, size: 18),
+              ]),
+            ),
+          ]),
+        ),
       );
     }
-    return _card(
+    return _box(
       title: 'Interests (${vibes.length}/$maxVibes)',
-      icon: Icons.format_quote_rounded,
-      onAction: _pickVibes,
-      body: Padding(
-        padding: const EdgeInsets.only(bottom: 14, top: 4),
-        child: Wrap(spacing: 8, runSpacing: 10, children: [for (final v in vibes) VibeChip(v)]),
+      onEdit: _pickVibes,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 6, bottom: 2),
+          child: Wrap(spacing: 8, runSpacing: 10, children: [for (final v in vibes) VibeChip(v)]),
+        ),
+      ],
+    );
+  }
+
+  // ---------------------------------------------------------------- photos
+
+  String? _picUrl(Map<String, dynamic> pic, String clientId) {
+    final id = pic['id']?.toString() ?? pic['_id']?.toString() ?? '';
+    final misc = _part('miscellaneous');
+    final owner = _v(misc['clientID']) ??
+        (clientId.isNotEmpty ? clientId : (Provider.of<AuthProvider>(context, listen: false).user?.id ?? ''));
+    return owner.isNotEmpty && id.isNotEmpty ? ApiConfig.buildImageUrl(owner, id) : null;
+  }
+
+  /// Photo ids are the upload time in milliseconds.
+  String? _photosUpdated(List<Map<String, dynamic>> pics) {
+    var newest = 0;
+    for (final p in pics) {
+      final ms = int.tryParse('${p['id'] ?? ''}'.split('~').first) ?? 0;
+      if (ms > newest) newest = ms;
+    }
+    if (newest < 1000000000000) return null;
+    final d = DateTime.fromMillisecondsSinceEpoch(newest);
+    return '${d.day} ${_fullMonths[d.month - 1]} ${d.year}';
+  }
+
+  String get _photoPrivacy => '${_part('miscellaneous')['photoPrivacy'] ?? 'all'}';
+
+  static const _privacyChoices = [
+    ('all', 'Visible to all', 'Every member can see your photos'),
+    (
+      'interest',
+      'Only to interest sent/accepted',
+      'Only members you sent an interest to, or whose interest you accepted'
+    ),
+  ];
+
+  Future<void> _pickPhotoPrivacy() async {
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(18))),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 10),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Photo privacy', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: _ink)),
+              const SizedBox(height: 4),
+              const Text('Choose who can see your photos', style: _subStyle),
+              const SizedBox(height: 8),
+              for (final c in _privacyChoices)
+                InkWell(
+                  onTap: () => Navigator.pop(ctx, c.$1),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    child: Row(
+                      children: [
+                        Icon(_photoPrivacy == c.$1 ? Icons.radio_button_checked : Icons.radio_button_off,
+                            color: _photoPrivacy == c.$1 ? Js.red : _grey),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(c.$2, style: _rowStyle),
+                              const SizedBox(height: 2),
+                              Text(c.$3, style: const TextStyle(fontSize: 13.5, color: _grey, height: 1.3)),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (picked == null || picked == _photoPrivacy || !mounted) return;
+    try {
+      await _profileService.setPhotoPrivacy(picked);
+      if (!mounted) return;
+      setState(() => (_profileData!['miscellaneous'] as Map<String, dynamic>)['photoPrivacy'] = picked);
+      jsToast(context, 'Photo privacy saved');
+    } catch (e) {
+      if (mounted) jsToast(context, e.toString().replaceAll('Exception: ', ''));
+    }
+  }
+
+  Future<void> _makeProfilePhoto(String photoId) async {
+    try {
+      await _profileService.setProfilePic(photoId);
+      if (!mounted) return;
+      jsToast(context, 'Profile photo changed');
+      await _loadProfile(silent: true);
+    } catch (e) {
+      if (mounted) jsToast(context, e.toString().replaceAll('Exception: ', ''));
+    }
+  }
+
+  Future<void> _photoActions(Map<String, dynamic> pic, String? url, String gender) async {
+    final id = pic['id']?.toString() ?? '';
+    final primary = pic['primary'] == true;
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(18))),
+      builder: (ctx) {
+        Widget item(String key, IconData icon, String text, {Color color = _ink}) => ListTile(
+              leading: Icon(icon, color: color),
+              title: Text(text, style: TextStyle(fontSize: 16, color: color)),
+              onTap: () => Navigator.pop(ctx, key),
+            );
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(height: 16),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: SizedBox(width: 120, height: 120, child: _photoImage(url, gender, 120)),
+              ),
+              const SizedBox(height: 8),
+              if (primary)
+                const Text('This is your profile photo', style: _subStyle)
+              else
+                item('primary', Icons.account_circle_outlined, 'Set as profile photo'),
+              item('privacy', Icons.lock_outline, 'Photo privacy'),
+              item('delete', Icons.delete_outline, 'Delete photo', color: Js.red),
+              const SizedBox(height: 6),
+            ],
+          ),
+        );
+      },
+    );
+    if (!mounted) return;
+    switch (choice) {
+      case 'primary':
+        await _makeProfilePhoto(id);
+      case 'privacy':
+        await _pickPhotoPrivacy();
+      case 'delete':
+        await _deletePhoto(id);
+    }
+  }
+
+  Widget _photoTile(Map<String, dynamic> pic, String clientId, String gender, double w, double h, {bool big = false}) {
+    final url = _picUrl(pic, clientId);
+    final id = pic['id']?.toString() ?? '';
+    final deleting = _deletingPhotoId == id;
+    return GestureDetector(
+      onTap: deleting ? null : () => _photoActions(pic, url, gender),
+      child: SizedBox(
+        width: w,
+        height: h,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(14),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              url == null
+                  ? Image.asset(getGenderPlaceholder(gender), fit: BoxFit.cover)
+                  : CachedNetworkImage(
+                      imageUrl: url,
+                      fit: BoxFit.cover,
+                      placeholder: (_, __) => Container(color: _chipBg),
+                      errorWidget: (_, __, ___) => Image.asset(getGenderPlaceholder(gender), fit: BoxFit.cover),
+                    ),
+              if (big)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 12,
+                  child: Center(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)),
+                      child: const Text('Profile Photo',
+                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: _ink)),
+                    ),
+                  ),
+                ),
+              if (deleting)
+                Container(
+                  color: Colors.black38,
+                  alignment: Alignment.center,
+                  child: const SizedBox(
+                      width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)),
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }
 
-  Widget _buildPhotosCard(List<dynamic> profilePics, String clientId, String gender) {
-    return _card(
+  Widget _addTile(double w, double h, List<dynamic> pics) {
+    final busy = _uploadingPhotoId != null;
+    return GestureDetector(
+      onTap: busy ? null : () => _addPhotos(pics),
+      child: Container(
+        width: w,
+        height: h,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          boxShadow: const [BoxShadow(color: Color(0x1A000000), blurRadius: 10, offset: Offset(0, 2))],
+        ),
+        alignment: Alignment.center,
+        child: busy
+            ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Js.red))
+            : const Icon(Icons.add, size: 26, color: Color(0xFF9A9EA8)),
+      ),
+    );
+  }
+
+  Widget _photosCard(List<dynamic> rawPics, String clientId, String gender) {
+    final pics = [
+      for (final p in rawPics)
+        if (p is Map) Map<String, dynamic>.from(p)
+    ];
+    final main = pics.isEmpty ? null : pics.firstWhere((p) => p['primary'] == true, orElse: () => pics.first);
+    final others = [
+      for (final p in pics)
+        if (!identical(p, main)) p
+    ];
+    final canAdd = pics.length < 20;
+    final updated = _photosUpdated(pics);
+    final privacy = _privacyChoices.firstWhere((c) => c.$1 == _photoPrivacy, orElse: () => _privacyChoices.first).$2;
+
+    return Container(
       key: _photosKey,
-      title: 'Photos',
-      icon: Icons.photo_library_outlined,
-      actionIcon: Icons.add_a_photo_outlined,
-      actionTooltip: 'Add photo',
-      onAction: _uploadingPhotoId != null ? null : _handlePhotoFileSelect,
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      margin: const EdgeInsets.fromLTRB(_side, 0, _side, 14),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+      decoration: _cardDecoration,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            profilePics.isEmpty
-                ? 'You have not added any photos yet'
-                : '${profilePics.length} photo${profilePics.length == 1 ? '' : 's'} added. Tap your main photo above to change it.',
-            style: const TextStyle(fontSize: 14, color: Js.muted, height: 1.35),
+          Row(
+            children: [
+              const Expanded(child: Text('Photos', style: _titleStyle)),
+              if (canAdd)
+                InkWell(
+                  onTap: _uploadingPhotoId != null ? null : () => _addPhotos(rawPics),
+                  child: const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 4),
+                    child:
+                        Text('Add Photos', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: Js.red)),
+                  ),
+                ),
+            ],
           ),
-          const SizedBox(height: 12),
-          _buildPhotoGrid(profilePics, clientId, gender),
-          const SizedBox(height: 10),
-          const Divider(height: 1, color: Js.line),
+          const SizedBox(height: 6),
+          const Text('Add upto 20 photos', style: TextStyle(fontSize: 15, color: Color(0xFF3F434C))),
+          const SizedBox(height: 14),
+          LayoutBuilder(builder: (context, c) {
+            const gap = 12.0;
+            final small = (c.maxWidth - gap) * 0.325;
+            final bigW = c.maxWidth - gap - small;
+            final bigH = small * 2 + gap;
+            final tiles = <Widget Function(double, double)>[
+              for (final p in others) (w, h) => _photoTile(p, clientId, gender, w, h),
+              if (canAdd) (w, h) => _addTile(w, h, rawPics),
+            ];
+            final side = tiles.take(2).toList();
+            final rest = tiles.skip(2).toList();
+            final third = (c.maxWidth - gap * 2) / 3;
+            return Column(
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (main != null)
+                      _photoTile(main, clientId, gender, bigW, bigH, big: true)
+                    else
+                      GestureDetector(
+                        onTap: () => _addPhotos(rawPics),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(14),
+                          child: Stack(children: [
+                            Image.asset(getGenderPlaceholder(gender), width: bigW, height: bigH, fit: BoxFit.cover),
+                            Positioned(
+                              left: 0,
+                              right: 0,
+                              bottom: 12,
+                              child: Center(
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                                  decoration:
+                                      BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)),
+                                  child: const Text('Add Profile Photo',
+                                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Js.red)),
+                                ),
+                              ),
+                            ),
+                          ]),
+                        ),
+                      ),
+                    const SizedBox(width: gap),
+                    Column(children: [
+                      for (var i = 0; i < side.length; i++) ...[
+                        if (i > 0) const SizedBox(height: gap),
+                        side[i](small, small),
+                      ],
+                    ]),
+                  ],
+                ),
+                for (var r = 0; r < rest.length; r += 3)
+                  Padding(
+                    padding: const EdgeInsets.only(top: gap),
+                    child: Row(children: [
+                      for (var i = r; i < r + 3 && i < rest.length; i++) ...[
+                        if (i > r) const SizedBox(width: gap),
+                        rest[i](third, third),
+                      ],
+                    ]),
+                  ),
+              ],
+            );
+          }),
+          if (updated != null) ...[
+            const SizedBox(height: 12),
+            Text('Last updated on - $updated', style: const TextStyle(fontSize: 13.5, color: Color(0xFF3F434C))),
+          ],
+          const SizedBox(height: 8),
+          _rule,
           InkWell(
-            onTap: () => context.push('/privacy-settings'),
-            child: const Padding(
-              padding: EdgeInsets.symmetric(vertical: 14),
+            onTap: _pickPhotoPrivacy,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
               child: Row(
                 children: [
-                  Icon(Icons.lock_outline, size: 22, color: _iconColor),
-                  SizedBox(width: 14),
+                  const Icon(Icons.lock_outline, size: 22, color: _ink),
+                  const SizedBox(width: 14),
+                  const Text('Photo privacy', style: _rowStyle),
+                  const SizedBox(width: 10),
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Photo privacy', style: _labelStyle),
-                        SizedBox(height: 2),
-                        Text('Choose who can see your photos',
-                            style: TextStyle(fontSize: 14, color: Js.muted, height: 1.3)),
-                      ],
-                    ),
+                    child: Text(privacy,
+                        textAlign: TextAlign.right,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 14, color: _grey)),
                   ),
-                  Icon(Icons.chevron_right, color: Js.muted),
+                  const Icon(Icons.chevron_right, color: _grey),
                 ],
               ),
             ),
@@ -1115,150 +2026,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     );
   }
 
-  Widget _buildPhotoGrid(List<dynamic> profilePics, String clientId, String gender) {
-    return GridView.builder(
-      shrinkWrap: true,
-      padding: EdgeInsets.zero,
-      physics: const NeverScrollableScrollPhysics(),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 3,
-        crossAxisSpacing: 8,
-        mainAxisSpacing: 8,
-      ),
-      itemCount: profilePics.length + 1,
-      itemBuilder: (context, index) {
-        if (index == profilePics.length) {
-          return _buildAddPhotoButton();
-        }
-
-        final pic = profilePics[index] as Map<String, dynamic>;
-        final photoId = pic['id']?.toString() ?? pic['_id']?.toString() ?? '';
-        // Use clientID from misc if available, otherwise use clientId parameter
-        final misc = _profileData!['miscellaneous'] as Map<String, dynamic>?;
-        final clientIdFromMisc = misc?['clientID']?.toString();
-        final effectiveClientId = (clientIdFromMisc != null &&
-                clientIdFromMisc.isNotEmpty)
-            ? clientIdFromMisc
-            : (clientId.isNotEmpty
-                ? clientId
-                : (Provider.of<AuthProvider>(context, listen: false).user?.id ??
-                    ''));
-        final imageUrl = effectiveClientId.isNotEmpty && photoId.isNotEmpty
-            ? ApiConfig.buildImageUrl(effectiveClientId, photoId)
-            : null;
-        final isPrimary = pic['primary'] == true;
-        final isDeleting = _deletingPhotoId == photoId;
-
-        return Stack(
-          fit: StackFit.expand,
-          children: [
-            Container(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(4),
-                border: Border.all(
-                  color: isPrimary ? Js.red : Js.line,
-                  width: isPrimary ? 2 : 1,
-                ),
-                color: Js.greyBg,
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(3),
-                child: imageUrl != null
-                    ? CachedNetworkImage(
-                        imageUrl: imageUrl,
-                        fit: BoxFit.cover,
-                        placeholder: (context, url) => Image.asset(
-                          getGenderPlaceholder(gender),
-                          fit: BoxFit.cover,
-                        ),
-                        errorWidget: (context, url, error) => Image.asset(
-                          getGenderPlaceholder(gender),
-                          fit: BoxFit.cover,
-                        ),
-                      )
-                    : Image.asset(
-                        getGenderPlaceholder(gender),
-                        fit: BoxFit.cover,
-                      ),
-              ),
-            ),
-            if (isPrimary)
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(vertical: 3),
-                  decoration: const BoxDecoration(
-                    color: Js.red,
-                    borderRadius: BorderRadius.vertical(bottom: Radius.circular(4)),
-                  ),
-                  child: const Text(
-                    'Profile photo',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w600),
-                  ),
-                ),
-              ),
-            Positioned(
-              top: 6,
-              right: 6,
-              child: GestureDetector(
-                onTap: isDeleting ? null : () => _deletePhoto(photoId),
-                child: Container(
-                  width: 26,
-                  height: 26,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.55),
-                    shape: BoxShape.circle,
-                  ),
-                  child: isDeleting
-                      ? const SizedBox(
-                          width: 12,
-                          height: 12,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                        )
-                      : const Icon(Icons.delete_outline, color: Colors.white, size: 16),
-                ),
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  Widget _buildAddPhotoButton() {
-    final busy = _uploadingPhotoId != null;
-    return Material(
-      color: Js.redSoft,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(4),
-        side: BorderSide(color: Js.red.withValues(alpha: 0.35)),
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(4),
-        onTap: busy ? null : _handlePhotoFileSelect,
-        child: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: busy
-                ? const [
-                    SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Js.red)),
-                    SizedBox(height: 8),
-                    Text('Uploading...', style: TextStyle(fontSize: 13, color: Js.muted)),
-                  ]
-                : const [
-                    Icon(Icons.add_a_photo_outlined, size: 26, color: Js.red),
-                    SizedBox(height: 6),
-                    Text('Add photo', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: Js.red)),
-                  ],
-          ),
-        ),
-      ),
-    );
-  }
+  // ---------------------------------------------------------------- page
 
   @override
   Widget build(BuildContext context) {
@@ -1292,11 +2060,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       );
     }
 
-    final basic = _profileData!['basic'] as Map<String, dynamic>? ?? {};
-    final misc = _profileData!['miscellaneous'] as Map<String, dynamic>? ?? {};
+    final basic = _part('basic');
+    final misc = _part('miscellaneous');
 
-    final profileId = misc['heartsId'] != null ? 'ABH-${misc['heartsId']}' : 'My Profile';
-    final profileImageUrl = _getProfileImageUrl();
+    final profileId = misc['heartsId'] != null ? 'ABH-${misc['heartsId']}' : '';
     final clientId = _getClientId() ?? '';
     final gender = basic['gender']?.toString() ?? 'M';
     final profilePics = misc['profilePic'] as List<dynamic>? ?? [];
@@ -1316,25 +2083,38 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     _maybeDeepLink();
 
     return Scaffold(
-      backgroundColor: Js.greyBg,
-      appBar: JsAppBar(
-        title: profileId,
-        onBack: _back,
+      backgroundColor: _pageBg,
+      appBar: AppBar(
+        backgroundColor: _pageBg,
+        surfaceTintColor: _pageBg,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        leading: IconButton(
+          tooltip: 'Back',
+          onPressed: _back,
+          icon: const Icon(Icons.arrow_back_ios_new, size: 20, color: _ink),
+        ),
         actions: [
-          IconButton(
-            tooltip: 'Photos',
-            icon: const Icon(Icons.add_a_photo_outlined, size: 24, color: Js.ink),
-            onPressed: () => _scrollTo(_photosKey),
+          Padding(
+            padding: const EdgeInsets.only(right: _side),
+            child: OutlinedButton.icon(
+              onPressed: clientId.isEmpty
+                  ? null
+                  : () => Navigator.of(context)
+                      .push(MaterialPageRoute(builder: (_) => ProfileScreen(id: clientId, ownPreview: true))),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: _ink,
+                backgroundColor: Colors.white,
+                side: const BorderSide(color: _ink, width: 1.3),
+                shape: const StadiumBorder(),
+                padding: const EdgeInsets.fromLTRB(12, 8, 16, 8),
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              icon: const Icon(Icons.visibility, size: 20),
+              label: const Text('Preview', style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600)),
+            ),
           ),
-          IconButton(
-            tooltip: 'Preview',
-            icon: const Icon(Icons.visibility_outlined, size: 25, color: Js.ink),
-            onPressed: clientId.isEmpty
-                ? null
-                : () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => ProfileScreen(id: clientId, ownPreview: true))),
-          ),
-          const SizedBox(width: 4),
         ],
       ),
       body: Stack(
@@ -1345,23 +2125,25 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             child: SingleChildScrollView(
               controller: _scroll,
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.only(bottom: 24),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _buildPhotoHeader(profileImageUrl, gender, profilePics),
-                  _buildCompletionCard(percent, firstEmpty, profilePics.isEmpty),
-                  _buildPhotosCard(profilePics, clientId, gender),
-                  for (final s in sections) ...[
-                    if (s.title == 'Lifestyle') _vibesCard(),
-                    _card(
-                      key: s.key,
-                      title: s.title,
-                      icon: s.icon,
-                      onAction: () => _openEdit(s.route),
-                      body: _sectionBody(s),
-                    ),
-                  ],
+                  _header(_v(basic['name']) ?? 'My Profile', profileId),
+                  _photosCard(profilePics, clientId, gender),
+                  _aboutCard(),
+                  _basicCard(),
+                  _careerCard(),
+                  _educationCard(),
+                  _familyCard(),
+                  _contactCard(),
+                  _vibesCard(),
+                  _horoscopeCard(),
+                  _horoscopeBanner(),
+                  const Padding(padding: EdgeInsets.fromLTRB(_side, 0, _side, 14), child: PromptsCard()),
+                  _assetsCard(),
+                  _lifestyleCard(),
+                  _biodataCard(),
+                  _completionFooter(percent, firstEmpty, profilePics.isEmpty),
                 ],
               ),
             ),
@@ -1460,4 +2242,92 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       ),
     );
   }
+}
+
+/// Dashed line with a circle, the left side of the family timeline.
+class _TimelinePainter extends CustomPainter {
+  final bool last;
+  const _TimelinePainter({required this.last});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final x = size.width / 2;
+    const cy = 30.0;
+    final dash = Paint()
+      ..color = const Color(0xFFB9BCC4)
+      ..strokeWidth = 1.2;
+    final end = last ? cy : size.height;
+    for (var y = 0.0; y < end; y += 7) {
+      canvas.drawLine(Offset(x, y), Offset(x, (y + 4).clamp(0, end)), dash);
+    }
+    canvas.drawCircle(Offset(x, cy), 7, Paint()..color = Colors.white);
+    canvas.drawCircle(
+        Offset(x, cy),
+        7,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.4
+          ..color = const Color(0xFF3A3D45));
+  }
+
+  @override
+  bool shouldRepaint(_TimelinePainter old) => old.last != last;
+}
+
+/// A glowing zodiac wheel for the horoscope banner (drawn, no image).
+class _ZodiacPainter extends CustomPainter {
+  const _ZodiacPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    final r = size.shortestSide / 2;
+    canvas.drawCircle(
+        c,
+        r,
+        Paint()
+          ..shader = RadialGradient(colors: [const Color(0xFFFFB347).withValues(alpha: 0.55), Colors.transparent])
+              .createShader(Rect.fromCircle(center: c, radius: r)));
+    final ring = r * 0.82;
+    final rect = Rect.fromCircle(center: c, radius: ring);
+    const step = 3.14159265 * 2 / 12;
+    for (var i = 0; i < 12; i++) {
+      canvas.drawArc(
+          rect, i * step, step, true, Paint()..color = i.isEven ? const Color(0xFFF4A21C) : const Color(0xFFF9C846));
+    }
+    final line = Paint()
+      ..color = const Color(0xFF7A3E0C)
+      ..strokeWidth = 1
+      ..style = PaintingStyle.stroke;
+    for (var i = 0; i < 12; i++) {
+      final a = i * step;
+      canvas.drawLine(c + Offset.fromDirection(a, ring * 0.45), c + Offset.fromDirection(a, ring), line);
+    }
+    canvas.drawCircle(c, ring, line..strokeWidth = 1.6);
+    canvas.drawCircle(c, ring * 0.45, Paint()..color = const Color(0xFFFFD54F));
+    canvas.drawCircle(c, ring * 0.45, line..strokeWidth = 1.2);
+    for (var i = 0; i < 12; i++) {
+      canvas.drawCircle(
+          c + Offset.fromDirection(i * step + step / 2, ring * 0.72), 2.2, Paint()..color = const Color(0xFF7A3E0C));
+    }
+    final star = Path();
+    for (var i = 0; i < 12; i++) {
+      final rr = i.isEven ? ring * 0.36 : ring * 0.18;
+      final p = c + Offset.fromDirection(i * 3.14159265 / 6 - 3.14159265 / 2, rr);
+      i == 0 ? star.moveTo(p.dx, p.dy) : star.lineTo(p.dx, p.dy);
+    }
+    star.close();
+    canvas.drawPath(star, Paint()..color = const Color(0xFFE07B12));
+    canvas.drawCircle(c, ring * 0.1, Paint()..color = const Color(0xFFFFF3C4));
+    final dashes = Paint()
+      ..color = const Color(0xFF2B1A0E)
+      ..strokeWidth = 1.4;
+    for (var i = 0; i < 48; i++) {
+      final a = i * 3.14159265 * 2 / 48;
+      canvas.drawLine(c + Offset.fromDirection(a, ring + 4), c + Offset.fromDirection(a + 0.05, ring + 4), dashes);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_ZodiacPainter old) => false;
 }

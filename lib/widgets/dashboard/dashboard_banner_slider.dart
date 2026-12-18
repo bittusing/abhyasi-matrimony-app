@@ -70,9 +70,9 @@ class _DashboardBannerSliderState extends State<DashboardBannerSlider> {
         borderRadius: BorderRadius.circular(32),
         gradient: const LinearGradient(
           colors: [
-            Color(0xFFEC4899), // pink-500
-            Color(0xFFF43F5E), // rose-500
-            Color(0xFFFB923C), // orange-400
+            AppColors.hotPink,
+            AppColors.primary,
+            AppColors.secondary,
           ],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,

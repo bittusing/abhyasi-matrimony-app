@@ -97,7 +97,7 @@ class VibeChip extends StatelessWidget {
     return Material(
       color: selected ? Js.redSoft : Colors.white,
       shape: StadiumBorder(
-          side: BorderSide(color: selected ? const Color(0xFFE98A97) : const Color(0x00FFFFFF), width: 1.2)),
+          side: BorderSide(color: selected ? const Color(0xFFE39BBD) : const Color(0x00FFFFFF), width: 1.2)),
       elevation: selected ? 0 : 1.5,
       shadowColor: const Color(0x33000000),
       child: InkWell(

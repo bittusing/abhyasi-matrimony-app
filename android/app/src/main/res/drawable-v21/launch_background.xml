@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Shown while the app starts: the Abhyasi Matrimony emblem on cream, the first frame of the in-app animation -->
+<!-- Shown while the app starts: the white AM mark on the deep maroon of the app icon, like the first frame of the in-app animation -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:drawable="@color/splash_background" />
     <item>

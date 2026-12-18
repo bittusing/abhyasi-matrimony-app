@@ -472,7 +472,7 @@ class _AstroServicesScreenState extends State<AstroServicesScreen> {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(18),
           gradient: const LinearGradient(
-              colors: [Color(0xFFF2EFFB), Color(0xFFFDECEE)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+              colors: [Color(0xFFF2EFFB), Js.redSoft], begin: Alignment.topLeft, end: Alignment.bottomRight),
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const Row(children: [

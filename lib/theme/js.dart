@@ -4,14 +4,14 @@ import 'colors.dart';
 /// Colours and text styles of the member area (Jeevansathi-like layout, Abhyasi colours).
 class Js {
   static const red = AppColors.primary;
-  static const redSoft = Color(0xFFFDECEE);
+  static const redSoft = AppColors.soft;
   static const ink = Color(0xFF1E2533);
   static const text = Color(0xFF344054);
   static const muted = Color(0xFF6B7280);
   static const line = Color(0xFFE6E8EC);
   static const chipLine = Color(0xFFCDD2DA);
   static const bg = Colors.white;
-  static const greyBg = Color(0xFFF4F5F7);
+  static const greyBg = Color(0xFFFAFAFA);
   static const lavender = Color(0xFFF2EFFB);
   static const green = Color(0xFF2F8F4E);
   static const gold = Color(0xFFE2A93B);
@@ -87,8 +87,7 @@ class JsButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final child = busy
-        ? const SizedBox(
-            width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white))
+        ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white))
         : Text(label, style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w700));
     final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(28));
     if (outlined) {

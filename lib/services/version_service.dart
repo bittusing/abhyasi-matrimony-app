@@ -8,7 +8,7 @@ class VersionService {
 
   // Get app version from pubspec.yaml
   String getCurrentVersion() {
-    return '1.0.2'; // This matches pubspec.yaml version (1.0.1+3)
+    return '1.0.3'; // matches pubspec.yaml version (1.0.3+6)
   }
 
   // Check if we should check for update (to avoid too many API calls)
