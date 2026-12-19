@@ -32,4 +32,16 @@ void main() {
     DeepLinks.remember(Uri.parse('/login'));
     expect(DeepLinks.landing('/'), '/', reason: 'sign-in pages are not remembered');
   });
+
+  test('the verification page and registration steps are never reopened after login', () {
+    DeepLinks.remember(Uri.parse('/verification-pending'));
+    DeepLinks.remember(Uri.parse('/about-you'));
+    expect(DeepLinks.landing('/'), '/', reason: 'a verified member logging in goes home');
+  });
+
+  test('the page left at logout does not reopen at the next login', () {
+    DeepLinks.forgetOnLogout();
+    DeepLinks.remember(Uri.parse('/settings'));
+    expect(DeepLinks.landing('/'), '/');
+  });
 }

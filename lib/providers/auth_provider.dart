@@ -1,3 +1,4 @@
+import '../navigation/deep_links.dart';
 import 'package:flutter/foundation.dart';
 import '../services/api_client.dart';
 import '../services/auth_service.dart';
@@ -93,8 +94,7 @@ class AuthProvider extends ChangeNotifier {
     if (screenName != null) await _storageService.setScreenName(screenName);
   }
 
-  Future<Map<String, dynamic>> login(
-      String phoneNumber, String password) async {
+  Future<Map<String, dynamic>> login(String phoneNumber, String password) async {
     _isLoading = true;
     _error = null;
     notifyListeners();
@@ -137,8 +137,7 @@ class AuthProvider extends ChangeNotifier {
     );
     if (!response.success) {
       await _storageService.deleteToken();
-      throw ApiException(response.message ?? 'Registration failed',
-          statusCode: 400);
+      throw ApiException(response.message ?? 'Registration failed', statusCode: 400);
     }
     if (userId != null) await _storageService.setUserId(userId);
     await _setSignedIn('personaldetails', id: userId);
@@ -162,6 +161,7 @@ class AuthProvider extends ChangeNotifier {
   }
 
   Future<void> logout() async {
+    DeepLinks.forgetOnLogout(); // the page being left must not reopen at the next login
     _isAuthenticated = false;
     _user = null;
     // Clear all storage including profile data

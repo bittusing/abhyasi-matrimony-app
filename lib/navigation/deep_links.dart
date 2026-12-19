@@ -9,12 +9,39 @@ class DeepLinks {
   /// login page open it instead of the home page (see [landing]).
   static Uri? _pending;
 
-  /// Pages that are part of signing in: never a target to come back to.
-  static const _entryPages = {'/', '/splash', '/welcome', '/login', '/register', '/forgot-password'};
+  /// Pages that are part of signing in or registering: never a target to come back to. (Remembering
+  /// "/verification-pending" sent verified members back to that page after logging in.)
+  static const _entryPages = {
+    '/',
+    '/splash',
+    '/welcome',
+    '/login',
+    '/register',
+    '/forgot-password',
+    '/verification-pending',
+    '/personal-details',
+    '/career-details',
+    '/social-details',
+    '/srcm-details',
+    '/family-details',
+    '/partner-preference',
+    '/about-you',
+  };
+
+  /// Set at logout: the page being left is not a link to come back to.
+  static DateTime? _quietUntil;
 
   /// Remembers [uri] to open after signing in.
   static void remember(Uri uri) {
-    if (!_entryPages.contains(uri.path)) _pending = uri;
+    if (_entryPages.contains(uri.path)) return;
+    if (_quietUntil != null && DateTime.now().isBefore(_quietUntil!)) return;
+    _pending = uri;
+  }
+
+  /// Called on logout: forgets any remembered page and ignores the page being left.
+  static void forgetOnLogout() {
+    _pending = null;
+    _quietUntil = DateTime.now().add(const Duration(seconds: 2));
   }
 
   /// Where a member goes after the splash or the login page: the remembered page instead of the home page.
