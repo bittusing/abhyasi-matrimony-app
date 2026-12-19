@@ -58,6 +58,7 @@ import '../member/settings/safety_center_screen.dart';
 import '../models/profile_models.dart';
 import '../providers/auth_provider.dart';
 import '../utils/screen_routes.dart';
+import 'deep_links.dart';
 
 final GlobalKey<NavigatorState> _rootNavigatorKey = GlobalKey<NavigatorState>();
 
@@ -74,9 +75,10 @@ GoRouter createAppRouter(AuthProvider authProvider) {
         return null;
       }
 
-      // Wait for initial auth check to complete
+      // Wait for initial auth check to complete. A link that opened the app is opened after it.
       if (authProvider.isCheckingAuth) {
-        return '/splash'; // Redirect to splash while checking
+        DeepLinks.remember(state.uri);
+        return '/splash';
       }
 
       final isLoggedIn = authProvider.isAuthenticated;
@@ -91,10 +93,13 @@ GoRouter createAppRouter(AuthProvider authProvider) {
       // Pages that everybody may read, also while registering
       const publicPages = ['/terms', '/privacy', '/policy'];
       if (!isLoggedIn && !isGoingToLogin && !isGoingToForgotPassword && !publicPages.contains(currentPath)) {
+        // A link from an email or a notification opens after logging in
+        DeepLinks.remember(state.uri);
         return '/welcome';
       }
 
-      return null; // No redirect needed
+      // Website paths (https://abhyasimatrimony.com/activity/received, …) open the same page of the app
+      return DeepLinks.toApp(state.uri);
     },
     routes: [
       // Splash Screen

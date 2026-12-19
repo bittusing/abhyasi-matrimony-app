@@ -4,8 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import '../../navigation/deep_links.dart';
 import '../../providers/auth_provider.dart';
 import '../../utils/screen_routes.dart';
+import '../../theme/app_theme.dart';
 import '../../widgets/common/brand_backdrop.dart';
 
 /// Opening animation while the login is checked, in the colours of the AM app icon.
@@ -32,7 +34,6 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
   @override
   void initState() {
     super.initState();
-    SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle.light);
   }
 
   @override
@@ -66,7 +67,7 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
     _left = true;
     await _out.forward();
     if (!mounted) return;
-    context.go(auth.isAuthenticated ? routeForScreen(auth.user?.screenName) : '/welcome');
+    context.go(auth.isAuthenticated ? DeepLinks.landing(routeForScreen(auth.user?.screenName)) : '/welcome');
   }
 
   static double _seg(double t, double a, double b, [Curve c = Curves.easeOutCubic]) =>
@@ -95,95 +96,98 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
     final startA = pairLeft, startM = pairLeft + wA + gap;
     final endA = left0 + layout.x[0], endM = left0 + layout.x[_mAt];
 
-    return Scaffold(
-      backgroundColor: _deep,
-      body: AnimatedBuilder(
-        animation: Listenable.merge([_c, _out]),
-        builder: (context, _) {
-          final t = _c.value;
-          final intro = _seg(t, 0.0, 0.2);
-          final move = _seg(t, 0.27, 0.70, Curves.easeInOutCubic);
-          final tag = _seg(t, 0.72, 0.88);
-          final scale = t < 0.27 ? 1.25 + 0.2 * intro : 1.45 - 0.45 * move;
-          final aX = startA + (endA - startA) * move;
-          final mX = startM + (endM - startM) * move;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: AppTheme.onWine,
+      child: Scaffold(
+        backgroundColor: _deep,
+        body: AnimatedBuilder(
+          animation: Listenable.merge([_c, _out]),
+          builder: (context, _) {
+            final t = _c.value;
+            final intro = _seg(t, 0.0, 0.2);
+            final move = _seg(t, 0.27, 0.70, Curves.easeInOutCubic);
+            final tag = _seg(t, 0.72, 0.88);
+            final scale = t < 0.27 ? 1.25 + 0.2 * intro : 1.45 - 0.45 * move;
+            final aX = startA + (endA - startA) * move;
+            final mX = startM + (endM - startM) * move;
 
-          final letters = <Widget>[];
-          for (var i = 0; i < _name.length; i++) {
-            if (_name[i] == ' ') continue;
-            final anchor = i < _mAt ? 0 : _mAt;
-            final anchorX = anchor == 0 ? aX : mX;
-            final x = i == anchor ? anchorX : anchorX + layout.x[i] - layout.x[anchor];
-            double opacity, s = 1;
-            if (i == anchor) {
-              opacity = intro;
-            } else {
-              final double p;
-              if (anchor == 0) {
-                // "bhyasi" fills the room the parting A and M open up: each letter shows as the M moves past it
-                final right = x + layout.widthOf(i);
-                p = Curves.easeOut.transform(((mX - right) / layout.widthOf(_mAt - 1)).clamp(0.0, 1.0));
+            final letters = <Widget>[];
+            for (var i = 0; i < _name.length; i++) {
+              if (_name[i] == ' ') continue;
+              final anchor = i < _mAt ? 0 : _mAt;
+              final anchorX = anchor == 0 ? aX : mX;
+              final x = i == anchor ? anchorX : anchorX + layout.x[i] - layout.x[anchor];
+              double opacity, s = 1;
+              if (i == anchor) {
+                opacity = intro;
               } else {
-                // "atrimony" comes out of the M as it moves, one letter after another
-                final k = i - anchor;
-                final start = 0.30 + (k - 1) * 0.035;
-                p = _seg(t, start, start + 0.09);
+                final double p;
+                if (anchor == 0) {
+                  // "bhyasi" fills the room the parting A and M open up: each letter shows as the M moves past it
+                  final right = x + layout.widthOf(i);
+                  p = Curves.easeOut.transform(((mX - right) / layout.widthOf(_mAt - 1)).clamp(0.0, 1.0));
+                } else {
+                  // "atrimony" comes out of the M as it moves, one letter after another
+                  final k = i - anchor;
+                  final start = 0.30 + (k - 1) * 0.035;
+                  p = _seg(t, start, start + 0.09);
+                }
+                opacity = p;
+                s = 0.6 + 0.4 * p;
               }
-              opacity = p;
-              s = 0.6 + 0.4 * p;
-            }
-            if (opacity <= 0) continue;
-            letters.add(Positioned(
-              left: x,
-              top: top,
-              child: Opacity(
-                opacity: opacity,
-                child: Transform.scale(scale: s, child: Text(_name[i], style: style)),
-              ),
-            ));
-          }
-          // the heart over the M, as in the icon
-          final heart = fontSize * 0.5;
-          letters.add(Positioned(
-            left: mX + wM * 0.62 - heart / 2,
-            top: top - heart * 0.62,
-            child: Opacity(opacity: intro, child: Icon(Icons.favorite, color: Colors.white, size: heart)),
-          ));
-
-          return Opacity(
-            opacity: 1 - _out.value,
-            child: Stack(fit: StackFit.expand, children: [
-              // the icon's colours fade in around the maroon of the start screen
-              Opacity(opacity: intro, child: const _Backdrop()),
-              Transform.scale(
-                scale: scale,
-                origin: Offset(0, centreY - size.height / 2),
-                child: Stack(clipBehavior: Clip.none, children: letters),
-              ),
-              Positioned(
-                left: 0,
-                right: 0,
-                top: centreY + layout.height / 2 + 18,
+              if (opacity <= 0) continue;
+              letters.add(Positioned(
+                left: x,
+                top: top,
                 child: Opacity(
-                  opacity: tag,
-                  child: Transform.translate(
-                    offset: Offset(0, 8 * (1 - tag)),
-                    child: const Text(
-                      'A MATRIMONY FOR HEARTFULNESS ABHYASIS',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: Color(0xE6FFFFFF),
-                        fontSize: 11.5,
-                        letterSpacing: 2.2,
-                        fontWeight: FontWeight.w500,
+                  opacity: opacity,
+                  child: Transform.scale(scale: s, child: Text(_name[i], style: style)),
+                ),
+              ));
+            }
+            // the heart over the M, as in the icon
+            final heart = fontSize * 0.5;
+            letters.add(Positioned(
+              left: mX + wM * 0.62 - heart / 2,
+              top: top - heart * 0.62,
+              child: Opacity(opacity: intro, child: Icon(Icons.favorite, color: Colors.white, size: heart)),
+            ));
+
+            return Opacity(
+              opacity: 1 - _out.value,
+              child: Stack(fit: StackFit.expand, children: [
+                // the icon's colours fade in around the maroon of the start screen
+                Opacity(opacity: intro, child: const _Backdrop()),
+                Transform.scale(
+                  scale: scale,
+                  origin: Offset(0, centreY - size.height / 2),
+                  child: Stack(clipBehavior: Clip.none, children: letters),
+                ),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  top: centreY + layout.height / 2 + 18,
+                  child: Opacity(
+                    opacity: tag,
+                    child: Transform.translate(
+                      offset: Offset(0, 8 * (1 - tag)),
+                      child: const Text(
+                        'A MATRIMONY FOR HEARTFULNESS ABHYASIS',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: Color(0xE6FFFFFF),
+                          fontSize: 11.5,
+                          letterSpacing: 2.2,
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
-            ]),
-          );
-        },
+              ]),
+            );
+          },
+        ),
       ),
     );
   }

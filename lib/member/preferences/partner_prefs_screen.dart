@@ -5,6 +5,7 @@ import '../../models/profile_models.dart';
 import '../../providers/lookup_provider.dart';
 import '../../services/api_client.dart';
 import '../../services/profile_service.dart';
+import '../../services/settings_service.dart';
 import '../../theme/js.dart';
 
 /// "Tell us what you're looking for": partner preferences in sections that open and close,
@@ -122,6 +123,8 @@ class _PartnerPrefsScreenState extends State<PartnerPrefsScreen> {
     return list.map((v) => _labelOf(opts, v)).join(', ');
   }
 
+  bool get _casteOn => SettingsService.settings.value.castePreference;
+
   Map<String, dynamic> _payload() {
     final p = <String, dynamic>{};
     _ranges.forEach((k, r) {
@@ -131,9 +134,10 @@ class _PartnerPrefsScreenState extends State<PartnerPrefsScreen> {
       if (b != null) m['max'] = b;
       if (m.isNotEmpty) p[k] = m;
     });
-    _lists.forEach((k, v) {
-      if (v.isNotEmpty) p[k] = v;
-    });
+    // Empty list = "Open to All": send [] so a cleared selection is cleared on the server too.
+    _lists.forEach((k, v) => p[k] = v);
+    // Caste preference can be switched off in the admin panel: then no caste is asked for or sent.
+    if (!_casteOn) p.remove('caste');
     return p;
   }
 
@@ -254,7 +258,9 @@ class _PartnerPrefsScreenState extends State<PartnerPrefsScreen> {
                     ),
                     child: _saving
                         ? const SizedBox(
-                            width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white))
+                            width: 22,
+                            height: 22,
+                            child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white))
                         : const Text('Search', style: TextStyle(color: Colors.white)),
                   ),
                 ),
@@ -267,14 +273,15 @@ class _PartnerPrefsScreenState extends State<PartnerPrefsScreen> {
 
   Widget _section(String name, LookupProvider l) {
     final open = _open == name;
-    final rows = _fields.where((f) => f.section == name).toList();
+    final rows = _fields.where((f) => f.section == name && (f.key != 'caste' || _casteOn)).toList();
     return Column(children: [
       InkWell(
         onTap: () => setState(() => _open = open ? '' : name),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 16),
           child: Row(children: [
-            Expanded(child: Text(name, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: Js.ink))),
+            Expanded(
+                child: Text(name, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: Js.ink))),
             Icon(open ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down, color: Js.ink, size: 28),
           ]),
         ),
@@ -388,7 +395,8 @@ class _FieldEditorState extends State<_FieldEditor> {
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(f.section.toUpperCase(),
-            style: const TextStyle(fontSize: 13.5, letterSpacing: 2.2, fontWeight: FontWeight.w600, color: Color(0xFF5F6673))),
+            style: const TextStyle(
+                fontSize: 13.5, letterSpacing: 2.2, fontWeight: FontWeight.w600, color: Color(0xFF5F6673))),
       ),
       body: ListView(padding: const EdgeInsets.fromLTRB(20, 4, 20, 24), children: [
         Text(f.range ? f.label.replaceFirst(' range', ' Range') : f.label,
@@ -450,7 +458,8 @@ class _FieldEditorState extends State<_FieldEditor> {
     final shown = _opts.where((o) => _q.isEmpty || o.label.toLowerCase().contains(_q.toLowerCase())).toList();
     Widget chip(String label, bool on, VoidCallback tap) => Material(
           color: on ? Js.redSoft : Colors.white,
-          shape: StadiumBorder(side: BorderSide(color: on ? Js.red.withValues(alpha: 0.6) : const Color(0xFFD3D7DE), width: 1.2)),
+          shape: StadiumBorder(
+              side: BorderSide(color: on ? Js.red.withValues(alpha: 0.6) : const Color(0xFFD3D7DE), width: 1.2)),
           child: InkWell(
             customBorder: const StadiumBorder(),
             onTap: tap,

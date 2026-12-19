@@ -2,6 +2,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
+import '../../theme/app_theme.dart';
 import '../../theme/js.dart';
 import '../../widgets/common/brand_backdrop.dart';
 
@@ -18,7 +19,7 @@ class WelcomeScreen extends StatelessWidget {
       textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
     );
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
+      value: AppTheme.onWine,
       child: Scaffold(
         backgroundColor: BrandBackdrop.wine,
         body: BrandBackdrop(

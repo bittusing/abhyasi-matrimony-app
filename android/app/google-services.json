@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "520147735910",
+    "project_id": "abhyasi-matrimony",
+    "storage_bucket": "abhyasi-matrimony.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:520147735910:android:a9985e68dd7b8149b8a4a7",
+        "android_client_info": {
+          "package_name": "com.heartfulness.matrimony"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCI4BjAcFPsdXbqwUIGtdK_kB3olT4kNiU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

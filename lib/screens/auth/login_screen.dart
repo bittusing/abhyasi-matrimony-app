@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
+import '../../navigation/deep_links.dart';
 import '../../providers/auth_provider.dart';
 import '../../theme/colors.dart';
 import '../../theme/js.dart';
@@ -28,7 +29,6 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _handleLogin() async {
-
     final authProvider = Provider.of<AuthProvider>(context, listen: false);
     final result = await authProvider.login(
       _phoneController.text.replaceAll(RegExp(r'\D'), ''),
@@ -36,7 +36,7 @@ class _LoginScreenState extends State<LoginScreen> {
     );
 
     if (result['success'] == true && mounted) {
-      context.go(routeForScreen(result['screenName'] as String?));
+      context.go(DeepLinks.landing(routeForScreen(result['screenName'] as String?)));
     } else if (mounted && authProvider.error != null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -50,8 +50,8 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final authProvider = Provider.of<AuthProvider>(context);
-    final ready = _phoneController.text.replaceAll(RegExp(r'\D'), '').length >= 5 &&
-        _passwordController.text.isNotEmpty;
+    final ready =
+        _phoneController.text.replaceAll(RegExp(r'\D'), '').length >= 5 && _passwordController.text.isNotEmpty;
 
     return Form(
       key: _formKey,
@@ -66,7 +66,8 @@ class _LoginScreenState extends State<LoginScreen> {
           const Text('New here? ', style: TextStyle(fontSize: 15, color: Js.text)),
           GestureDetector(
             onTap: () => context.pushReplacement('/register'),
-            child: const Text('Register Free', style: TextStyle(fontSize: 15, color: Js.red, fontWeight: FontWeight.w700)),
+            child:
+                const Text('Register Free', style: TextStyle(fontSize: 15, color: Js.red, fontWeight: FontWeight.w700)),
           ),
         ]),
         children: [

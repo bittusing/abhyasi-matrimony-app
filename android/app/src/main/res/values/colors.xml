@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="splash_background">#5C0112</color>
+    <!-- Accent of push notifications (the logo's wine) -->
+    <color name="notification_wine">#A3124A</color>
 </resources>
