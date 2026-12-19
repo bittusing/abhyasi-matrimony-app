@@ -28,13 +28,13 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
             <!-- App Links: these website pages (links in emails and on the site) open in the app when it is
-                 installed. Android checks https://abhyasimatrimony.com/.well-known/assetlinks.json. -->
+                 installed. Android checks https://www.abhyasimatrimony.com/.well-known/assetlinks.json
+                 (www only: the bare domain redirects to www on Vercel, and verification fails on a redirect). -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data android:scheme="https"/>
-                <data android:host="abhyasimatrimony.com"/>
                 <data android:host="www.abhyasimatrimony.com"/>
                 <data android:pathPrefix="/profile/"/>
                 <data android:pathPrefix="/activity"/>
