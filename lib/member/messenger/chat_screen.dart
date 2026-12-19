@@ -11,6 +11,7 @@ import '../../services/api_client.dart';
 import '../../services/chat_socket.dart';
 import '../../services/member_api.dart';
 import '../../theme/js.dart';
+import '../widgets/member_actions.dart';
 import '../widgets/member_header.dart';
 
 class _Msg {
@@ -22,6 +23,9 @@ class _Msg {
   bool read;
   bool delivered;
   bool failed = false;
+
+  /// A message from the other member that the server knows, so it can be reported.
+  bool get reportable => !mine && !event && id != null && !id!.startsWith('event-');
 
   /// An interest sent or accepted, shown as a small card among the messages.
   final bool event;
@@ -61,6 +65,12 @@ class _ChatScreenState extends State<ChatScreen> {
   Timer? _typingOff;
   Timer? _myTyping;
   String? _blocked;
+
+  /// The viewer blocked this member; the composer gives way to a banner with Unblock.
+  bool _iBlocked = false;
+
+  /// This member blocked the viewer (or is no longer available); nothing can be sent.
+  bool _cantMessage = false;
   MemberCard? _card;
   String _phone = '';
   String _line1 = '';
@@ -99,6 +109,15 @@ class _ChatScreenState extends State<ChatScreen> {
         final pid = member['photoId'];
         if (pid != null) _photo = ApiConfig.buildImageUrl(widget.otherId, '$pid', width: 160);
       }
+      _iBlocked = data['isBlocked'] == true;
+      // The other member is left out when they blocked the viewer; the eligibility check says so.
+      if (!_iBlocked && member == null) {
+        try {
+          final r = await MemberApi.instance.canChat(widget.otherId);
+          _cantMessage = r['canChat'] != true && '${r['reason']}' == 'unavailable';
+        } catch (_) {}
+      }
+      if (!mounted) return;
       _add(data, older: false);
       _socket.markRead(widget.otherId);
       if (mounted) context.read<MemberProvider>().refreshCounts();
@@ -138,6 +157,82 @@ class _ChatScreenState extends State<ChatScreen> {
       });
     } catch (_) {}
   }
+
+  Future<void> _onMenu(String what) async {
+    switch (what) {
+      case 'profile':
+        context.push('/profile/${widget.otherId}');
+      case 'report':
+        await _report();
+      case 'block':
+        if (_iBlocked) {
+          await _unblock();
+        } else if (await MemberActions.blockWithConfirm(context, widget.otherId, _name) && mounted) {
+          context.pop();
+        }
+    }
+  }
+
+  /// Reports the member, or one of their messages; leaves the chat when they were blocked too.
+  Future<void> _report({String? messageId}) async {
+    final r = await MemberActions.report(context, widget.otherId, _name,
+        where: 'chat', messageId: messageId, canBlock: !_iBlocked);
+    if (r == ReportOutcome.blocked && mounted) context.pop();
+  }
+
+  Future<void> _unblock() async {
+    if (await MemberActions.block(context, widget.otherId, _name, false) && mounted) {
+      setState(() => _iBlocked = false);
+    }
+  }
+
+  void _messageMenu(_Msg m) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (sheet) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const SizedBox(height: 10),
+          ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 22, vertical: 4),
+            leading: const Icon(Icons.flag_outlined, color: Js.ink),
+            title: const Text('Report message', style: Js.h3),
+            subtitle: const Text('Tell our team about an abusive or unsafe message', style: Js.small),
+            onTap: () {
+              Navigator.pop(sheet);
+              _report(messageId: m.id);
+            },
+          ),
+          const SizedBox(height: 10),
+        ]),
+      ),
+    );
+  }
+
+  /// Shown in place of the message box when the two cannot write to each other.
+  Widget _blockedBanner() => SafeArea(
+        top: false,
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.fromLTRB(18, 12, 10, 12),
+          decoration: const BoxDecoration(color: Js.greyBg, border: Border(top: BorderSide(color: Js.line))),
+          child: Row(children: [
+            const Icon(Icons.block, size: 20, color: Js.muted),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                const Text("You can't message this member.", style: TextStyle(fontSize: 14.5, color: Js.ink)),
+                if (_iBlocked) const Text('You have blocked them.', style: Js.small),
+              ]),
+            ),
+            if (_iBlocked)
+              TextButton(
+                  onPressed: _unblock,
+                  child: const Text('Unblock', style: TextStyle(color: Js.red, fontWeight: FontWeight.w700))),
+          ]),
+        ),
+      );
 
   void _viewContact() => context.push('/profile/${widget.otherId}');
 
@@ -312,13 +407,13 @@ class _ChatScreenState extends State<ChatScreen> {
                                     next == null || DateUtils.dateOnly(next.time) != DateUtils.dateOnly(m.time);
                                 return Column(children: [
                                   if (newDay && _messages.length > 1) _DayLabel(m.time),
-                                  _Bubble(m: m),
+                                  _Bubble(m: m, onLongPress: m.reportable ? () => _messageMenu(m) : null),
                                 ]);
                               },
                             ),
                           ),
           ),
-          if (_blocked == null) _composer(),
+          if (_blocked == null && !_loading) _iBlocked || _cantMessage ? _blockedBanner() : _composer(),
         ]),
       ),
     );
@@ -374,9 +469,14 @@ class _ChatScreenState extends State<ChatScreen> {
           ),
           PopupMenuButton<String>(
             icon: const Icon(Icons.more_vert, color: Js.ink),
+            tooltip: 'More',
             color: Colors.white,
-            onSelected: (_) => context.push('/profile/${widget.otherId}'),
-            itemBuilder: (_) => const [PopupMenuItem(value: 'profile', child: Text('View Profile'))],
+            onSelected: _onMenu,
+            itemBuilder: (_) => [
+              const PopupMenuItem(value: 'profile', child: Text('View Profile')),
+              const PopupMenuItem(value: 'report', child: Text('Report')),
+              PopupMenuItem(value: 'block', child: Text(_iBlocked ? 'Unblock' : 'Block')),
+            ],
           ),
         ]),
         const SizedBox(height: 8),
@@ -475,7 +575,8 @@ class _DayLabel extends StatelessWidget {
 
 class _Bubble extends StatelessWidget {
   final _Msg m;
-  const _Bubble({required this.m});
+  final VoidCallback? onLongPress;
+  const _Bubble({required this.m, this.onLongPress});
 
   @override
   Widget build(BuildContext context) {
@@ -491,22 +592,25 @@ class _Bubble extends StatelessWidget {
             color: m.read ? const Color(0xFF2B8BD6) : Js.text);
     return Align(
       alignment: m.mine ? Alignment.centerRight : Alignment.centerLeft,
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 10),
-        constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.72),
-        padding: const EdgeInsets.fromLTRB(16, 10, 12, 8),
-        decoration: BoxDecoration(
-          color: m.event || m.mine ? Js.redSoft : const Color(0xFFF1F3F6),
-          borderRadius: BorderRadius.circular(4),
-        ),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Text(m.text, style: const TextStyle(fontSize: 15, color: Js.ink, height: 1.3)),
-          const SizedBox(height: 4),
-          Row(mainAxisSize: MainAxisSize.min, children: [
-            Text(DateFormat('d MMM, h:mm a').format(m.time), style: const TextStyle(fontSize: 10.5, color: Js.text)),
-            if (m.mine && !m.event) ...[const SizedBox(width: 5), tick],
+      child: GestureDetector(
+        onLongPress: onLongPress,
+        child: Container(
+          margin: const EdgeInsets.only(bottom: 10),
+          constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.72),
+          padding: const EdgeInsets.fromLTRB(16, 10, 12, 8),
+          decoration: BoxDecoration(
+            color: m.event || m.mine ? Js.redSoft : const Color(0xFFF1F3F6),
+            borderRadius: BorderRadius.circular(4),
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Text(m.text, style: const TextStyle(fontSize: 15, color: Js.ink, height: 1.3)),
+            const SizedBox(height: 4),
+            Row(mainAxisSize: MainAxisSize.min, children: [
+              Text(DateFormat('d MMM, h:mm a').format(m.time), style: const TextStyle(fontSize: 10.5, color: Js.text)),
+              if (m.mine && !m.event) ...[const SizedBox(width: 5), tick],
+            ]),
           ]),
-        ]),
+        ),
       ),
     );
   }

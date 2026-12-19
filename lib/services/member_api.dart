@@ -68,7 +68,16 @@ class MemberApi {
 
   Future<void> ignore(String id, bool on) => _api.get('dashboard/${on ? 'ignoreProfile' : 'unIgnoreProfile'}/$id');
 
-  Future<void> block(String id, bool on) => _api.get('dashboard/${on ? 'blockProfile' : 'unblockProfile'}/$id');
+  /// Blocks with POST so a [reason] (a report reason value) can go with it; unblocks with GET.
+  Future<void> block(String id, bool on, {String? reason}) => on
+      ? _api.post('dashboard/blockProfile/$id', body: {if (reason != null) 'reason': reason})
+      : _api.get('dashboard/unblockProfile/$id');
+
+  /// Reports a member's profile or chat message; returns the server's thank-you message.
+  Future<String> report(Map<String, dynamic> body) async {
+    final json = await _api.post<Map<String, dynamic>>('report', body: body);
+    return '${json['message'] ?? 'Thank you. Our team will review this within 24 hours.'}';
+  }
 
   Future<void> requestPhoto(String id) => _api.post('dashboard/requestPhoto', body: {'targetId': id});
 

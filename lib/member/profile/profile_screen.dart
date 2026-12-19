@@ -1000,16 +1000,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
             Navigator.pop(sheet);
             if (await MemberActions.ignore(context, _card) && mounted) context.pop();
           }),
-          item(blocked ? Icons.lock_open : Icons.block, blocked ? 'Unblock Profile' : 'Block Profile',
-              "Hide this profile permanently from your view; they won't be able to see you", () async {
+          item(
+              blocked ? Icons.lock_open : Icons.block,
+              blocked ? 'Unblock Profile' : 'Block Profile',
+              blocked
+                  ? 'Let them see your profile and message you again'
+                  : "Hide this profile permanently from your view; they won't be able to see you", () async {
             Navigator.pop(sheet);
-            if (await MemberActions.block(context, widget.id, name, !blocked) && mounted) {
-              setState(() => misc['isBlocked'] = !blocked);
-            }
+            final ok = blocked
+                ? await MemberActions.block(context, widget.id, name, false)
+                : await MemberActions.blockWithConfirm(context, widget.id, name);
+            if (ok && mounted) setState(() => misc['isBlocked'] = !blocked);
           }),
-          item(Icons.flag_outlined, 'Report Profile', 'Tell our team about suspicious or inappropriate behaviour', () {
+          item(Icons.flag_outlined, 'Report Profile', 'Tell our team about a fake, abusive or inappropriate profile',
+              () async {
             Navigator.pop(sheet);
-            context.push('/help');
+            final r = await MemberActions.report(context, widget.id, name, canBlock: !blocked);
+            if (r == ReportOutcome.blocked && mounted) setState(() => misc['isBlocked'] = true);
           }),
           item(Icons.history, 'Chat History', 'View previous chats exchanged with this profile', () {
             Navigator.pop(sheet);

@@ -8,6 +8,10 @@ import '../../services/api_client.dart';
 import '../../services/member_api.dart';
 import '../../theme/js.dart';
 import '../member_shell.dart';
+import 'report_sheet.dart';
+
+/// How a report ended: not sent, sent, or sent and the member was blocked too.
+enum ReportOutcome { cancelled, reported, blocked }
 
 /// What a member can do with another member, the same rules as on the website.
 class MemberActions {
@@ -114,8 +118,55 @@ class MemberActions {
     return ok;
   }
 
-  static Future<bool> block(BuildContext context, String id, String name, bool on) =>
-      _run(context, () => _api.block(id, on), done: on ? '$name is blocked' : '$name is unblocked');
+  static Future<bool> block(BuildContext context, String id, String name, bool on, {String? reason}) =>
+      _run(context, () => _api.block(id, on, reason: reason), done: on ? '$name is blocked' : '$name is unblocked');
+
+  /// What blocking does, said the same way everywhere.
+  static const blockText =
+      "They won't be able to see your profile or message you. You can unblock from Settings → Ignored & Blocked Profiles.";
+
+  /// Asks before blocking: true when the member chose Block.
+  static Future<bool> confirmBlock(BuildContext context, String name,
+      {String? title, String yes = 'Block', String no = 'Cancel'}) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        backgroundColor: Colors.white,
+        title: Text(title ?? 'Block $name?'),
+        content: const Text(blockText),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(d, false), child: Text(no, style: const TextStyle(color: Js.muted))),
+          TextButton(
+              onPressed: () => Navigator.pop(d, true),
+              child: Text(yes, style: const TextStyle(color: Js.red, fontWeight: FontWeight.w700))),
+        ],
+      ),
+    );
+    return ok == true;
+  }
+
+  /// Blocks [id] after the member agrees.
+  static Future<bool> blockWithConfirm(BuildContext context, String id, String name, {String? reason}) async {
+    if (!await confirmBlock(context, name) || !context.mounted) return false;
+    return block(context, id, name, true, reason: reason);
+  }
+
+  /// Opens the Report sheet; after a report, offers to block too unless [canBlock] is false (already blocked).
+  /// [where] is `profile` or `chat`; [messageId] is the reported chat message.
+  static Future<ReportOutcome> report(BuildContext context, String id, String name,
+      {String where = 'profile', String? messageId, bool canBlock = true}) async {
+    final done = await ReportSheet.show(context,
+        name: name, targetUserId: id, where: where, messageId: messageId, submit: (r) => _api.report(r.toJson()));
+    if (done == null || !context.mounted) return ReportOutcome.cancelled;
+    jsToast(context, done.message);
+    if (!canBlock) return ReportOutcome.reported;
+    final yes = await confirmBlock(context, name, title: 'Also block $name?', no: 'Not now');
+    if (!yes || !context.mounted) return ReportOutcome.reported;
+    return await block(context, id, name, true, reason: done.reason.value)
+        ? ReportOutcome.blocked
+        : ReportOutcome.reported;
+  }
 
   static Future<bool> requestPhoto(BuildContext context, String id) =>
       _run(context, () => _api.requestPhoto(id), done: 'Photo requested');
