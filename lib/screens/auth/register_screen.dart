@@ -6,6 +6,7 @@ import '../../services/api_client.dart';
 import '../../services/auth_service.dart';
 import '../../services/settings_service.dart';
 import '../../utils/password.dart';
+import '../../utils/sms_otp.dart';
 import '../../theme/colors.dart';
 import '../../theme/js.dart';
 import 'auth_ui.dart';
@@ -115,9 +116,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
   bool _isSubmitting = false;
   bool _isVerifying = false;
   final AuthService _authService = AuthService();
+  final SmsOtpListener _smsOtp = SmsOtpListener();
+  String? _earlySmsCode; // read from the SMS before the OTP request finished
 
   @override
   void dispose() {
+    _smsOtp.stop();
     _fullNameController.dispose();
     _emailController.dispose();
     _phoneController.dispose();
@@ -191,6 +195,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
     if (_verifiedPhone == phoneNumber) return _handleVerifyOtp();
 
     setState(() => _isSubmitting = true);
+    _earlySmsCode = null;
+    // Listen before asking for the code so a quick SMS is not missed (Android only).
+    _smsOtp.start(_onSmsCode);
 
     try {
       // Match webapp: generateOtp with extension (not countryCode)
@@ -216,13 +223,18 @@ class _RegisterScreenState extends State<RegisterScreen> {
           });
         }
 
+        // The code came back in the response, no SMS to wait for
+        if (_autoOtp.isNotEmpty) _smsOtp.stop();
+
         // Show alert with WhatsApp number (like webapp)
         _showSuccess('OTP sent to your mobile number');
         _showAlertDialog();
       } else {
+        if (_step != 3) _smsOtp.stop(); // a failed Resend keeps waiting for the earlier SMS
         _showError(response.message ?? 'Failed to send OTP');
       }
     } catch (e) {
+      if (_step != 3) _smsOtp.stop();
       // Extract error message (remove "API 400: " prefix like webapp)
       String errorMsg = e.toString().replaceAll(RegExp(r'^Exception:\s*'), '');
       errorMsg = errorMsg.replaceAll(RegExp(r'^API\s+\d+:\s*'), '').trim();
@@ -233,6 +245,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
     }
+    final early = _earlySmsCode;
+    _earlySmsCode = null;
+    if (early != null) _onSmsCode(early);
   }
 
   void _handleAlertConfirm() {
@@ -242,6 +257,18 @@ class _RegisterScreenState extends State<RegisterScreen> {
       _otpController.text = _autoOtp;
     }
     _displayOtpDialog();
+  }
+
+  /// The code read from the SMS fills the OTP box and verifies, as if Verify & Continue was pressed.
+  void _onSmsCode(String code) {
+    if (!mounted) return;
+    if (_isSubmitting) {
+      _earlySmsCode = code;
+      return;
+    }
+    if (_step != 3 || _isVerifying) return;
+    setState(() => _otpController.text = code);
+    _handleVerifyOtp();
   }
 
   Future<void> _handleVerifyOtp() async {
@@ -426,6 +453,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     if (_step == 0) {
       context.canPop() ? context.pop() : context.go('/welcome');
     } else {
+      if (_step == 3) _smsOtp.stop();
       setState(() => _step--);
     }
   }
@@ -551,6 +579,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
             controller: _otpController,
             hint: '••••••',
             keyboardType: TextInputType.number,
+            autofillHints: const [AutofillHints.oneTimeCode],
             maxLength: 6,
             autofocus: true,
             textAlign: TextAlign.center,
@@ -561,7 +590,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
           const SizedBox(height: 18),
           Row(children: [
             GestureDetector(
-              onTap: busy ? null : () => setState(() => _step = 0),
+              onTap: busy
+                  ? null
+                  : () {
+                      _smsOtp.stop();
+                      setState(() => _step = 0);
+                    },
               child: const Text('Change number', style: Js.link),
             ),
             const Spacer(),

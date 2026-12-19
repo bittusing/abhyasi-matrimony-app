@@ -42,14 +42,16 @@ class AuthPage extends StatelessWidget {
                 icon: const Icon(Icons.arrow_back_ios_new, size: 20, color: Js.ink),
                 onPressed: onBack ?? () => Navigator.of(context).maybePop(),
               ),
-              if (progress != null) Expanded(child: Padding(padding: const EdgeInsets.only(right: 20), child: progress)),
+              if (progress != null)
+                Expanded(child: Padding(padding: const EdgeInsets.only(right: 20), child: progress)),
             ]),
           ),
           Expanded(
             child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Text(heading, style: const TextStyle(fontSize: 27, fontWeight: FontWeight.w800, color: Js.ink, height: 1.2)),
+                Text(heading,
+                    style: const TextStyle(fontSize: 27, fontWeight: FontWeight.w800, color: Js.ink, height: 1.2)),
                 if (subtitle != null) ...[
                   const SizedBox(height: 10),
                   Text(subtitle!, style: const TextStyle(fontSize: 16, color: Js.text, height: 1.35)),
@@ -87,6 +89,7 @@ class AuthField extends StatelessWidget {
   final TextAlign textAlign;
   final TextStyle? style;
   final ValueChanged<String>? onSubmitted;
+  final Iterable<String>? autofillHints;
 
   const AuthField({
     super.key,
@@ -103,6 +106,7 @@ class AuthField extends StatelessWidget {
     this.textAlign = TextAlign.start,
     this.style,
     this.onSubmitted,
+    this.autofillHints,
   });
 
   static OutlineInputBorder border(Color c, [double w = 1.2]) =>
@@ -125,6 +129,7 @@ class AuthField extends StatelessWidget {
         maxLength: maxLength,
         textAlign: textAlign,
         onSubmitted: onSubmitted,
+        autofillHints: autofillHints,
         cursorColor: Js.red,
         style: style ?? const TextStyle(fontSize: 17, color: Js.ink),
         decoration: InputDecoration(

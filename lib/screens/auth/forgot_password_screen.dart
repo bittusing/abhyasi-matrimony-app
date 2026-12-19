@@ -5,6 +5,7 @@ import '../../theme/colors.dart';
 import '../../theme/js.dart';
 import 'auth_ui.dart';
 import '../../utils/password.dart';
+import '../../utils/sms_otp.dart';
 
 class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({super.key});
@@ -25,9 +26,12 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   String? _sentTo; // "OTP sent to your mobile number." or the masked email address
   String? _forgotPasswordToken;
   final AuthService _authService = AuthService();
+  final SmsOtpListener _smsOtp = SmsOtpListener();
+  String? _earlySmsCode; // read from the SMS before the OTP request finished
 
   @override
   void dispose() {
+    _smsOtp.stop();
     _phoneController.dispose();
     _otpController.dispose();
     _newPasswordController.dispose();
@@ -59,14 +63,16 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       return;
     }
 
-    final phoneNumber =
-        _phoneController.text.trim().replaceAll(RegExp(r'\D'), '');
+    final phoneNumber = _phoneController.text.trim().replaceAll(RegExp(r'\D'), '');
     if (phoneNumber.length < 5) {
       _showError('Please enter a valid mobile number');
       return;
     }
 
     setState(() => _isLoading = true);
+    _earlySmsCode = null;
+    // Listen before asking for the code so a quick SMS is not missed (Android only).
+    _smsOtp.start(_onSmsCode);
 
     try {
       // Match webapp: GET /auth/forgetPassword/{phoneNumber}
@@ -80,16 +86,31 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         });
         _showSuccess(response.message ?? 'OTP sent successfully!');
       } else {
+        if (_currentStep != 1) _smsOtp.stop(); // a failed Resend keeps waiting for the earlier SMS
         setState(() => _isLoading = false);
         _showError(response.message ?? 'Failed to send OTP. Please try again.');
       }
     } catch (e) {
+      if (_currentStep != 1) _smsOtp.stop();
       setState(() => _isLoading = false);
       String errorMsg = e.toString().replaceAll(RegExp(r'^Exception:\s*'), '');
-      _showError(errorMsg.isNotEmpty
-          ? errorMsg
-          : 'Failed to send OTP. Please try again.');
+      _showError(errorMsg.isNotEmpty ? errorMsg : 'Failed to send OTP. Please try again.');
     }
+    final early = _earlySmsCode;
+    _earlySmsCode = null;
+    if (early != null) _onSmsCode(early);
+  }
+
+  /// The code read from the SMS fills the OTP box and verifies, as if Verify OTP was pressed.
+  void _onSmsCode(String code) {
+    if (!mounted) return;
+    if (_isLoading) {
+      _earlySmsCode = code;
+      return;
+    }
+    if (_currentStep != 1 || _isLoading) return;
+    setState(() => _otpController.text = code);
+    _verifyOtp();
   }
 
   Future<void> _verifyOtp() async {
@@ -98,14 +119,12 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       return;
     }
 
-    final phoneNumber =
-        _phoneController.text.trim().replaceAll(RegExp(r'\D'), '');
+    final phoneNumber = _phoneController.text.trim().replaceAll(RegExp(r'\D'), '');
     setState(() => _isLoading = true);
 
     try {
       // Match webapp: POST /auth/verifyForgottenOTP
-      final response = await _authService.verifyForgottenOtp(
-          phoneNumber, _otpController.text);
+      final response = await _authService.verifyForgottenOtp(phoneNumber, _otpController.text);
 
       // Response structure: { code, status, message, token }
       final status = response['status']?.toString() ?? '';
@@ -114,23 +133,21 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       if (status == 'success' && token != null && token.isNotEmpty) {
         // Store the token temporarily (like webapp)
         _forgotPasswordToken = token;
+        _smsOtp.stop();
 
         setState(() {
           _isLoading = false;
           _currentStep = 2;
         });
-        _showSuccess(
-            response['message']?.toString() ?? 'OTP verified successfully!');
+        _showSuccess(response['message']?.toString() ?? 'OTP verified successfully!');
       } else {
         setState(() => _isLoading = false);
-        _showError(response['message']?.toString() ??
-            'Invalid OTP. Please try again.');
+        _showError(response['message']?.toString() ?? 'Invalid OTP. Please try again.');
       }
     } catch (e) {
       setState(() => _isLoading = false);
       String errorMsg = e.toString().replaceAll(RegExp(r'^Exception:\s*'), '');
-      _showError(
-          errorMsg.isNotEmpty ? errorMsg : 'Invalid OTP. Please try again.');
+      _showError(errorMsg.isNotEmpty ? errorMsg : 'Invalid OTP. Please try again.');
     }
   }
 
@@ -153,8 +170,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     setState(() => _isLoading = true);
 
     try {
-      final response = await _authService.updateForgottenPassword(
-          _newPasswordController.text, _forgotPasswordToken!);
+      final response = await _authService.updateForgottenPassword(_newPasswordController.text, _forgotPasswordToken!);
       if (!mounted) return;
       _forgotPasswordToken = null;
       _showSuccess(response.message ?? 'Password updated successfully!');
@@ -171,6 +187,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       context.canPop() ? context.pop() : context.go('/login');
     } else {
       // From the OTP page go back to the number; from the password page start again.
+      _smsOtp.stop();
       setState(() => _currentStep = 0);
     }
   }
@@ -209,6 +226,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
             controller: _otpController,
             hint: '••••••',
             keyboardType: TextInputType.number,
+            autofillHints: const [AutofillHints.oneTimeCode],
             maxLength: 6,
             autofocus: true,
             textAlign: TextAlign.center,
@@ -218,7 +236,12 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           const SizedBox(height: 18),
           Row(children: [
             GestureDetector(
-              onTap: _isLoading ? null : () => setState(() => _currentStep = 0),
+              onTap: _isLoading
+                  ? null
+                  : () {
+                      _smsOtp.stop();
+                      setState(() => _currentStep = 0);
+                    },
               child: const Text('Change number', style: Js.link),
             ),
             const Spacer(),
@@ -270,7 +293,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                 const Text('Remember your password? ', style: TextStyle(fontSize: 15, color: Js.text)),
                 GestureDetector(
                   onTap: () => context.go('/login'),
-                  child: const Text('Login', style: TextStyle(fontSize: 15, color: Js.red, fontWeight: FontWeight.w700)),
+                  child:
+                      const Text('Login', style: TextStyle(fontSize: 15, color: Js.red, fontWeight: FontWeight.w700)),
                 ),
               ])
             : null,
